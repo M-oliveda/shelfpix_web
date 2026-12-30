@@ -188,6 +188,26 @@ Full layout in MASTERPLAN §6.2. Non-negotiable rules:
 - **Small, cohesive commits** — commit history is evaluated. One concern per commit, one topic per
   PR. Commits should tell the story of the project: follow the commit sequence planned in MASTERPLAN
   §12 (Phase 1 lists one commit per setup step) and never bundle unrelated files.
+- **Atomic commit workflow**: run `git diff`, split unrelated changes into logical groups, and stage
+  each group with `git add <file>` or `git add -p`. Never commit everything at once. Each commit is
+  one "chapter" of the change, written in the imperative mood, and its message explains the intent.
+  Repeat until the working tree is clean.
+- **No attribution, anywhere**: commit messages, PR titles, and PR bodies never include author
+  names, tool or AI names ("Claude", "Cursor", "AI-generated"…), signatures, `Co-Authored-By`
+  trailers, "Generated with" footers, or any other automated suffix. A commit message is only the
+  first line defined above. `.claude/settings.json` turns off Claude Code's commit and PR
+  attribution (`attribution.commit` and `attribution.pr` set to `""`).
+- **Pull requests**: commit everything and push the branch first, then run
+  `gh pr create --base develop --assignee "@me" --title "<Title>" --body "<Markdown body>"`.
+  - Base is always `develop`. Only `release/*` and `hotfix/*` also open a PR into `main`.
+  - The title starts with a verb in the _-ing_ form, e.g. "Implementing UI fixes" or "Refactoring
+    auth logic".
+  - Add `--reviewer <login>` only when a real collaborator other than the author exists.
+  - The body has three sections: **Summary** (high-level overview), **Key Changes** (bulleted
+    technical updates), and **Context** (why the change was needed). It ends after Context, with no
+    signature or "Thanks" line.
+  - `main` and `develop` are protected by repository rulesets: they need a PR, the `CI passed` check
+    must pass, and only merge commits are allowed. Direct pushes are rejected.
 - **Hooks** (never bypass with `--no-verify` or `HUSKY=0`): `pre-commit` (blocks `.env*` except
   `.env.example`, `*.pem`, `*.key`, and the challenge brief HTML/PDF; lint-staged; typecheck),
   `commit-msg`, `pre-push` (affected tests).
