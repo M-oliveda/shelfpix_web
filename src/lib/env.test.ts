@@ -18,6 +18,11 @@ describe("parseEnv", () => {
             SESSION_TTL_DAYS: 7,
             AUTH_RATE_LIMIT_MAX: 10,
             AUTH_RATE_LIMIT_WINDOW_MS: 600_000,
+            PAYMENT_GATEWAY: "juntos-se-faz",
+            JSF_API_BASE_URL: "https://www.juntosefaz.com.br/gateway/api/v1",
+            JSF_API_TOKEN: null,
+            JSF_TIMEOUT_MS: 8000,
+            PAYMENTS_SIMULATION_ENABLED: true,
         });
     });
 
@@ -75,6 +80,48 @@ describe("parseEnv", () => {
         expect(parseEnv({ ...valid, SESSION_TTL_DAYS: "30" }).SESSION_TTL_DAYS).toBe(30);
         expect(() => parseEnv({ ...valid, SESSION_TTL_DAYS: "0" })).toThrow(/SESSION_TTL_DAYS/);
         expect(() => parseEnv({ ...valid, SESSION_TTL_DAYS: "365" })).toThrow(/SESSION_TTL_DAYS/);
+    });
+});
+
+describe("parseEnv payment settings", () => {
+    it("reads the gateway settings", () => {
+        const env = parseEnv({
+            ...valid,
+            PAYMENT_GATEWAY: "fake",
+            JSF_API_BASE_URL: "http://gateway.test/api/v1",
+            JSF_API_TOKEN: "token",
+            JSF_TIMEOUT_MS: "2500",
+            PAYMENTS_SIMULATION_ENABLED: "false",
+        });
+
+        expect(env).toMatchObject({
+            PAYMENT_GATEWAY: "fake",
+            JSF_API_BASE_URL: "http://gateway.test/api/v1",
+            JSF_API_TOKEN: "token",
+            JSF_TIMEOUT_MS: 2500,
+            PAYMENTS_SIMULATION_ENABLED: false,
+        });
+    });
+
+    it("boots without a gateway token", () => {
+        expect(parseEnv(valid).JSF_API_TOKEN).toBeNull();
+    });
+
+    it("rejects unknown gateways, non-boolean flags and unbounded timeouts", () => {
+        expect(() => parseEnv({ ...valid, PAYMENT_GATEWAY: "stripe" })).toThrow(/PAYMENT_GATEWAY/);
+        expect(() => parseEnv({ ...valid, PAYMENTS_SIMULATION_ENABLED: "yes" })).toThrow(
+            /PAYMENTS_SIMULATION_ENABLED/,
+        );
+        expect(() => parseEnv({ ...valid, JSF_TIMEOUT_MS: "600000" })).toThrow(/JSF_TIMEOUT_MS/);
+    });
+
+    it("refuses the fake gateway in production only", () => {
+        expect(() =>
+            parseEnv({ ...valid, APP_ENV: "production", PAYMENT_GATEWAY: "fake" }),
+        ).toThrow(/: PAYMENT_GATEWAY$/);
+        expect(() =>
+            parseEnv({ ...valid, APP_ENV: "develop", PAYMENT_GATEWAY: "fake" }),
+        ).not.toThrow();
     });
 });
 
