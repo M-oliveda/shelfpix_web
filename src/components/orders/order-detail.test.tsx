@@ -122,4 +122,12 @@ describe("OrderStatusBadge", () => {
             unmount();
         },
     );
+
+    it("writes the paid label in the foreground colour for contrast", () => {
+        renderWithIntl(<OrderStatusBadge status="PAID" />);
+
+        expect(screen.getByText(translator("orders.status")("PAID"))).toHaveClass(
+            "text-foreground",
+        );
+    });
 });
