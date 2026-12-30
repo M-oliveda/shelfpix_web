@@ -129,10 +129,13 @@ jobs:
         run: docker build --target gate --tag shelfpix-web-gate:ci .
 
       # The e2e job tests `next start`; this proves the real artifact (standalone, non-root) boots.
+      # No database here: the placeholder URL only satisfies env validation, and /health never
+      # touches the database (the client connects lazily).
       - name: Smoke test app container
         run: |
           docker run --detach --name app --publish 3000:3000 \
             --env APP_ENV=local --env NEXT_PUBLIC_SITE_URL=http://localhost:3000 \
+            --env DATABASE_URL=postgresql://unused:unused@127.0.0.1:5432/unused \
             shelfpix-web:ci
           for _ in $(seq 1 30); do
             if curl --fail --silent --show-error http://localhost:3000/health; then

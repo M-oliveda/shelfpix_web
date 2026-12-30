@@ -12,6 +12,9 @@ export const envSchema = z.object({
     NEXT_PUBLIC_SITE_URL: z.url(),
     PORT: z.coerce.number().int().positive().default(3000),
     LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+    /** PostgreSQL connection string (secret). Compose points it at `db`; hosted envs use Neon. */
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    SESSION_TTL_DAYS: z.coerce.number().int().positive().max(90).default(7),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
 });
