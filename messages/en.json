@@ -172,6 +172,63 @@
       "PAYMENT_FAILED": "Payment failed",
       "CANCELLED": "Cancelled",
       "REFUNDED": "Refunded"
+    },
+    "payment": {
+      "heading": "Payment",
+      "startDescription": "Pay {amount} with Pix. We create a copy-and-paste code for this order.",
+      "start": "Pay with Pix",
+      "starting": "Creating Pix code…",
+      "retryDescription": "This payment did not go through. You can try again with a new Pix code.",
+      "retry": "Try again with a new Pix code",
+      "codeLabel": "Pix copy-and-paste code",
+      "codeSandboxNote": "Sandbox code: it cannot be paid in a banking app. Use the simulator below.",
+      "codePending": "Generating your Pix code…",
+      "copy": "Copy code",
+      "copied": "Copied",
+      "copiedAnnouncement": "Pix code copied to the clipboard.",
+      "copyFailed": "Could not copy. Select the code and copy it manually.",
+      "checkError": "We could not check the payment status. Trying again…",
+      "message": {
+        "PENDING": "Waiting for your Pix payment. This page updates on its own.",
+        "APPROVED": "Payment approved. Your e-books are ready.",
+        "DECLINED": "Payment declined.",
+        "FAILED": "The payment could not be created.",
+        "CANCELLED": "Payment cancelled. This order is closed.",
+        "EXPIRED": "The Pix code expired before it was paid.",
+        "REFUNDED": "Payment refunded."
+      },
+      "paymentStatus": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "DECLINED": "Declined",
+        "FAILED": "Failed",
+        "CANCELLED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REFUNDED": "Refunded"
+      },
+      "sandboxHeading": "Sandbox simulator",
+      "sandboxDescription": "No real money moves. Choose how the bank answers this test payment.",
+      "simulate": {
+        "approve": "Approve",
+        "decline": "Decline",
+        "expire": "Expire",
+        "cancel": "Cancel"
+      },
+      "simulating": "Sending…",
+      "timelineHeading": "Payment history",
+      "attempt": "Attempt {number}",
+      "eventCreated": "Payment created",
+      "source": {
+        "GATEWAY": "Gateway",
+        "SIMULATION": "Sandbox simulator",
+        "WEBHOOK": "Webhook",
+        "ADMIN": "Administrator"
+      },
+      "downloadsHeading": "Your e-books",
+      "download": "Download {title} (demo)",
+      "downloadNote": "Demo store: every download is the same sample PDF.",
+      "closed": "This order can no longer be paid.",
+      "browse": "Back to the catalog"
     }
   },
   "validation": {
@@ -203,6 +260,17 @@
     "ORDER_NOT_FOUND": "We could not find this order.",
     "ORDER_EMPTY": "Your cart is empty. Add a book before placing an order.",
     "ORDER_INVALID_QUANTITY": "Each book can have between 1 and 5 copies. Adjust your cart and try again.",
-    "PRODUCT_UNAVAILABLE": "Some books in your cart are no longer available. Remove them and try again."
+    "PRODUCT_UNAVAILABLE": "Some books in your cart are no longer available. Remove them and try again.",
+    "PAYMENT_NOT_FOUND": "We could not find this payment.",
+    "PAYMENT_IN_PROGRESS": "This order already has a Pix payment in progress. Reload the page to see it.",
+    "PAYMENT_NOT_READY": "The Pix code is still being created. Try again in a moment.",
+    "PAYMENT_INVALID_TRANSITION": "This payment has already changed. The page now shows its latest status.",
+    "ORDER_ALREADY_PAID": "This order is already paid.",
+    "ORDER_NOT_PAYABLE": "This order can no longer be paid.",
+    "IDEMPOTENCY_KEY_REUSED": "This payment request was already used. Reload the page and try again.",
+    "SIMULATION_DISABLED": "The payment simulator is turned off in this environment.",
+    "GATEWAY_ERROR": "The payment provider returned an error. Try again with a new Pix code.",
+    "GATEWAY_UNAVAILABLE": "The payment provider is unavailable right now. Try again in a moment.",
+    "GATEWAY_NOT_CONFIGURED": "Payments are not set up in this environment yet."
   }
 }
