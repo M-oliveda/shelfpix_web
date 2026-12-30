@@ -162,8 +162,8 @@ _Full updated directory tree: to be filled in Phase 10._
 
 ### With Docker (Recommended)
 
-_Clone, `cp .env.example .env`, and `docker compose up --build -d` are confirmed (Phase 1). The
-Prisma migration and seed commands work once the data layer lands (Phase 2)._
+_Confirmed in Phase 2: the commands below take an empty database to a seeded one, and the seed can
+be re-run safely._
 
 ```bash
 git clone https://github.com/M-oliveda/shelfpix_web.git
@@ -174,12 +174,13 @@ docker compose exec web npx prisma migrate deploy     # create database tables
 docker compose exec web npm run db:seed               # sample e-books + admin user
 ```
 
-Open `http://localhost:3000`. Quick health check: `curl -i http://localhost:3000/health`.
+Open `http://localhost:3000`. Quick checks: `curl -i http://localhost:3000/health` (liveness) and
+`curl -i http://localhost:3000/ready` (200 once PostgreSQL answers, 503 otherwise).
 
 ### Without Docker
 
-_`nvm use`, `npm ci`, and `npm run dev` are confirmed (Phase 1). The Prisma commands work once the
-data layer lands (Phase 2)._
+_`npm ci` generates the Prisma Client (`postinstall`). Prisma 7 does not read `.env` itself, so
+`prisma.config.ts` loads it for the CLI (variables already set take precedence)._
 
 ```bash
 nvm use
@@ -232,15 +233,31 @@ The images are built by GitHub Actions and published on Docker Hub (`moliveda/sh
 - Tables: `users`, `sessions`, `products`, `orders`, `order_items`, `payments`, `payment_events`,
   `webhook_events`. All monetary values are stored in **integer cents**.
 - Entity-relationship diagram: [`MASTERPLAN.md` §6.3](./MASTERPLAN.md#63-data-model).
+- **Prisma ORM 7** with the `pg` driver adapter (`@prisma/adapter-pg`). The client is generated into
+  `src/generated/prisma` (git-ignored) by `npm ci`, by the Docker build, and when the `web`
+  container starts. Configuration lives in `prisma.config.ts`.
+- Constraints Prisma's schema language cannot express (positive prices, totals, quantities, and
+  amounts) are `CHECK` constraints in the initial migration.
+- Payment idempotency keys are unique **per user**: `payments.user_id` is copied from the order so
+  `(user_id, idempotency_key)` can be a plain unique index.
 
-| Task                   | Command                     |
-| ---------------------- | --------------------------- |
-| Apply migrations       | `npx prisma migrate deploy` |
-| Create migration (dev) | `npx prisma migrate dev`    |
-| Seed sample data       | `npm run db:seed`           |
-| Open Prisma Studio     | `npx prisma studio`         |
+Run these inside the container (`docker compose exec web …`):
 
-_Seed commands and sample admin credentials: to be confirmed in Phase 2._
+| Task                   | Command                                 |
+| ---------------------- | --------------------------------------- |
+| Apply migrations       | `npm run db:deploy`                     |
+| Create migration (dev) | `npm run db:migrate -- --name <change>` |
+| Seed sample data       | `npm run db:seed`                       |
+| Regenerate the client  | `npm run db:generate`                   |
+| Open Prisma Studio     | `npm run db:studio` (from the host)     |
+
+**Seed.** `npm run db:seed` upserts 8 sample e-books (English titles, fictional authors, generated
+SVG covers in `public/covers/`) and, when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set, an `ADMIN`
+account with that email and password. There are no default admin credentials: you choose them in
+`.env`. The password must be at least 12 characters; if only one of the two variables is set, or a
+value is invalid, the seed stops and names the variable. With neither set, it seeds the catalog and
+skips the admin with a warning. Re-running the seed is safe: products are matched by slug, and the
+admin by email (a changed `ADMIN_PASSWORD` takes effect on the next run).
 
 ## Environment Variables
 
@@ -373,14 +390,22 @@ _To be added in Phase 7 with live examples._
 
 ## Testing
 
-_Commands and results to be confirmed in Phase 8._
+_Full results are confirmed in Phase 8._
 
-| Type                      | Command                    | Notes                                         |
-| ------------------------- | -------------------------- | --------------------------------------------- |
-| Unit and component        | `npm test`                 | Vitest + React Testing Library                |
-| Coverage (80% gate)       | `npm run test:cov`         | Report written to `coverage/`                 |
-| Integration (routes + DB) | `npm run test:integration` | Requires the PostgreSQL service from Compose  |
-| End-to-end                | `npm run test:e2e`         | Playwright + axe; uses `PAYMENT_GATEWAY=fake` |
+| Type                      | Command                                | Notes                                         |
+| ------------------------- | -------------------------------------- | --------------------------------------------- |
+| All Vitest tests          | `npm test`                             | Runs the `unit` and `integration` projects    |
+| Unit and component        | `npx vitest run --project unit`        | Vitest + React Testing Library (jsdom)        |
+| Integration (routes + DB) | `npx vitest run --project integration` | Real PostgreSQL; needs the Compose `db`       |
+| Coverage (80% gate)       | `npm run test:cov`                     | Report written to `coverage/`                 |
+| End-to-end                | `npm run test:e2e`                     | Playwright + axe; uses `PAYMENT_GATEWAY=fake` |
+
+**Integration tests** (`*.int.test.ts`) run against a separate `<database>_test` database (for
+example `shelfpix_test`) on the same server, so they never touch your dev data. The name is derived
+from `DATABASE_URL` (or set `TEST_DATABASE_URL`). Without either, the tests use the Compose `db` on
+`localhost:5432`. Before the run, Vitest creates the database if needed and applies the migrations.
+Every table is emptied before each test, and the files run one at a time. As a safeguard, the run
+refuses any database whose name does not end in `_test`.
 
 ## Scripts
 
@@ -393,12 +418,15 @@ _Commands and results to be confirmed in Phase 8._
 | `npm run format`       | Formats the codebase with Prettier                        |
 | `npm run format:check` | Checks formatting without writing                         |
 | `npm run typecheck`    | Generates route types and runs `tsc --noEmit`             |
-| `npm test`             | Vitest unit and component tests                           |
+| `npm test`             | Vitest unit, component, and integration tests             |
 | `npm run test:watch`   | Vitest in watch mode                                      |
 | `npm run test:cov`     | Vitest with coverage (fails below 80%)                    |
 | `npm run test:e2e`     | Playwright end-to-end and axe tests on a production build |
-
-_Database scripts (`db:seed`) are added in Phase 2._
+| `npm run db:generate`  | Generates the Prisma Client (also runs on `npm install`)  |
+| `npm run db:migrate`   | Creates and applies a migration (`prisma migrate dev`)    |
+| `npm run db:deploy`    | Applies pending migrations (`prisma migrate deploy`)      |
+| `npm run db:seed`      | Seeds the sample catalog and the admin user (idempotent)  |
+| `npm run db:studio`    | Opens Prisma Studio                                       |
 
 ## Environments and Deployment
 

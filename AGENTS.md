@@ -92,8 +92,11 @@ Gates inside the container: `docker compose exec web npm test`, `npm run test:co
 lint, and typecheck may run on the host
 (`npm run format:check && npm run lint && npm run typecheck`) when `node -v` matches `.nvmrc`.
 
-_Start, probe, and test commands were confirmed in Phase 1. The Prisma commands work from Phase 2
-on. Keep this section and `README.md` in sync._
+_Start, probe, and test commands were confirmed in Phase 1, and the Prisma commands in Phase 2.
+Integration tests (`*.int.test.ts`) need the Compose `db` and use a separate `<db>_test` database.
+Single-file bind mounts (`next.config.ts`, `prisma.config.ts`, …) keep the original inode: after
+replacing one on the host (for example with `sed -i`), run
+`docker compose up -d --force-recreate web`. Keep this section and `README.md` in sync._
 
 ## 5. Architecture and Organization
 
