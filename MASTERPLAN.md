@@ -269,7 +269,7 @@ Rules:
 │   │   ├── ui/                       # Origin UI components (button, input, card, badge, dialog, table…)
 │   │   ├── layout/                   # container, header, footer, locale switcher, skip link, status page
 │   │   └── catalog/ · cart/ · checkout/ · orders/ · payments/ · admin/
-│   ├── config/                       # site.ts: shell copy until next-intl lands (Phase 4)
+│   ├── config/                       # site.ts: brand name, theme colour, source URL (never translated)
 │   ├── hooks/                        # focus trap, body scroll lock
 │   ├── stores/                       # Zustand (cart)
 │   ├── i18n/                         # routing.ts, request.ts, navigation.ts (next-intl)
@@ -928,15 +928,39 @@ text (found by axe in the new e2e test).
 
 ### Phase 4 — Catalog, Cart, Orders, and i18n
 
-- [ ] `next-intl` (`[locale]` routes, `proxy.ts`, `messages/en.json` and `pt-BR.json`), locale
-      switcher, key parity test.
-- [ ] Copy the further Origin UI components the screens need (e.g. dialog, select, table, sonner,
-      skeleton) into `src/components/ui/` with their tests.
-- [ ] Layout: header, footer, _skip link_, "sandbox environment" banner.
-- [ ] Catalog (search, pagination) and e-book detail page (Server Components).
-- [ ] Persisted Zustand cart; cart page.
-- [ ] `POST/GET /orders`, `GET /orders/{id}` with recalculated pricing and ownership checks;
-      checkout screen.
+Status (2026-12-30): delivered on `feature/complete-phase-4`. Owner choices for this phase: up to
+**5 copies per book** (quantity outside 1–5 is a 422), **no toast library** (`sonner` skipped;
+confirmations use inline `role="status"` messages). The `next-intl` wiring landed earlier in PR #5.
+No dependencies added. Business-rule failures use a new `UnprocessableError` (422) whose `details`
+carry ids only; the shared `parseQuery`/`parsePathParam` helpers validate query strings and path ids
+(a malformed id is a 404). The cart persists in `localStorage` (`shelfpix-cart`, version 1) with
+`skipHydration`, validates what it reads back, and syncs across tabs. CI now seeds the catalog
+before Playwright.
+
+- [x] `next-intl` (`[locale]` routes, `proxy.ts`, `messages/en.json` and `pt-BR.json`), locale
+      switcher, key parity test. Done: in `49cc6b4` (PR #5).
+- [x] Copy the further Origin UI components the screens need (e.g. dialog, select, table, sonner,
+      skeleton) into `src/components/ui/` with their tests. Done: skeleton, empty, alert, pagination
+      (+ the `shimmer` keyframes); Origin UI ships no tests for alert and pagination, so Shelfpix
+      wrote them. `native-select` was skipped (32 px touch target); dialog, select, and table wait
+      for Phases 5–6.
+- [x] Layout: header, footer, _skip link_, "sandbox environment" banner. Done: primary nav (catalog,
+      cart with item count), the banner inside the `banner` landmark, footer with source link.
+- [x] Catalog (search, pagination) and e-book detail page (Server Components). Done: GET search form
+      (works without JavaScript), previous/next pagination, `GET /products` and
+      `GET /products/{slug}`.
+- [x] Persisted Zustand cart; cart page.
+- [x] `POST/GET /orders`, `GET /orders/{id}` with recalculated pricing and ownership checks;
+      checkout screen. Done: checkout requires sign-in (`?next=/checkout`), sends only ids and
+      quantities, offers to remove unavailable items on 422, and opens a minimal order page
+      (`noindex`) that Phase 5 extends with Pix.
+- **Verified 2026-12-30:** `test:cov` in Docker (all files pass; 99.5% lines, 99% branches);
+  `format:check`, `lint`, `typecheck` on the host (Node 26.13.1); Playwright desktop + mobile (50
+  passed) and Firefox + WebKit (48 passed, 2 WebKit keyboard-walk tests skipped as before),
+  including the shop flow in both locales with axe and 320 px checks; `docker build --target app`
+  answers `/health` 200; cURL against the Compose dev server for 200/201/400/401/403/404/422.
+  Screens reviewed in screenshots at 320/768/1440 px; a manual keyboard pass is still open for the
+  owner.
 - **Exit criterion:** signed-in customer creates a `PENDING_PAYMENT` order through the UI in both
   locales.
 
