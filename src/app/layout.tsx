@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 
+import { SiteHeader } from "@/components/layout/site-header";
 import { SkipLink } from "@/components/layout/skip-link";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { site } from "@/config/site";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: RootLayoutProps): ReactNode {
         <html lang="en" className={`${spaceGrotesk.variable} h-full antialiased`}>
             <body className="flex min-h-full flex-col">
                 <SkipLink />
+                <SiteHeader />
                 <MotionProvider>{children}</MotionProvider>
             </body>
         </html>
