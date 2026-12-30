@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { EnvValidationError, getEnv, parseEnv } from "./env";
+import { EnvValidationError, getEnv, getSeedAdmin, parseEnv, parseSeedAdmin } from "./env";
 
 const valid = {
     APP_ENV: "local",
@@ -89,6 +89,44 @@ describe("getEnv", () => {
 
         expect(first.APP_ENV).toBe("develop");
         expect(getEnv()).toBe(first);
+        vi.unstubAllEnvs();
+    });
+});
+
+describe("parseSeedAdmin", () => {
+    const admin = { ADMIN_EMAIL: "admin@example.test", ADMIN_PASSWORD: "a-long-passphrase" };
+
+    it("returns the credentials when both are valid", () => {
+        expect(parseSeedAdmin(admin)).toEqual({
+            email: "admin@example.test",
+            password: "a-long-passphrase",
+        });
+    });
+
+    it("is undefined when both are unset or empty", () => {
+        expect(parseSeedAdmin({})).toBeUndefined();
+        expect(parseSeedAdmin({ ADMIN_EMAIL: "", ADMIN_PASSWORD: "" })).toBeUndefined();
+    });
+
+    it("names the missing key when only one is set", () => {
+        expect(() => parseSeedAdmin({ ADMIN_EMAIL: admin.ADMIN_EMAIL })).toThrow(
+            /: ADMIN_PASSWORD$/,
+        );
+    });
+
+    it("rejects short passwords and invalid emails without echoing values", () => {
+        expect(() => parseSeedAdmin({ ADMIN_EMAIL: "nope", ADMIN_PASSWORD: "short" })).toThrow(
+            /^Invalid or missing environment variables: ADMIN_EMAIL, ADMIN_PASSWORD$/,
+        );
+    });
+});
+
+describe("getSeedAdmin", () => {
+    it("reads process.env", () => {
+        vi.stubEnv("ADMIN_EMAIL", "");
+        vi.stubEnv("ADMIN_PASSWORD", "");
+
+        expect(getSeedAdmin()).toBeUndefined();
         vi.unstubAllEnvs();
     });
 });
