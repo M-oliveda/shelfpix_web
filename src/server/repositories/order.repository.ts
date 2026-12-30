@@ -92,6 +92,23 @@ export async function listOrdersByUser(
     return { items, total };
 }
 
+/** The columns payment creation needs, locked until the surrounding transaction ends. */
+export type LockedOrder = { id: string; userId: string; status: OrderStatus; totalCents: number };
+
+/**
+ * Locks an order row (`SELECT … FOR UPDATE`) for the rest of the transaction, so two payment
+ * attempts on the same order run one after the other. Must be called inside `$transaction`;
+ * returns null when the order does not exist.
+ */
+export async function lockOrderForUpdate(db: Db, id: string): Promise<LockedOrder | null> {
+    const rows = await db.$queryRaw<LockedOrder[]>`
+        SELECT id, user_id AS "userId", status, total_cents AS "totalCents"
+        FROM orders
+        WHERE id = ${id}::uuid
+        FOR UPDATE`;
+    return rows[0] ?? null;
+}
+
 /** Sets the order status; called by the payment service inside the transition's transaction. */
 export function updateOrderStatus(
     db: Db,

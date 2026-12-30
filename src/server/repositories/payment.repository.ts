@@ -31,6 +31,7 @@ export const PAYMENT_SELECT = {
 
 const PAYMENT_WITH_EVENTS_SELECT = {
     ...PAYMENT_SELECT,
+    order: { select: { status: true } },
     events: { select: PAYMENT_EVENT_SELECT, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
 } satisfies Prisma.PaymentSelect;
 
@@ -97,9 +98,18 @@ export function findPaymentByIdempotencyKey(
     });
 }
 
-/** A payment with its event timeline (oldest first). */
+/** A payment with its order's status and its event timeline (oldest first). */
 export function findPaymentById(db: Db, id: string): Promise<PaymentWithEvents | null> {
     return db.payment.findUnique({ where: { id }, select: PAYMENT_WITH_EVENTS_SELECT });
+}
+
+/** The order's open (`PENDING`) payment, if any: an order has at most one at a time. */
+export function findPendingPaymentForOrder(db: Db, orderId: string): Promise<PaymentView | null> {
+    return db.payment.findFirst({
+        where: { orderId, status: "PENDING" },
+        select: PAYMENT_SELECT,
+        orderBy: { createdAt: "desc" },
+    });
 }
 
 /** Stores what the gateway returned for a created charge, without changing the status. */
