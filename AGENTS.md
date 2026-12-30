@@ -92,7 +92,8 @@ Gates inside the container: `docker compose exec web npm test`, `npm run test:co
 lint, and typecheck may run on the host
 (`npm run format:check && npm run lint && npm run typecheck`) when `node -v` matches `.nvmrc`.
 
-_Final commands are confirmed in Phase 1; keep this section and `README.md` in sync._
+_Start, probe, and test commands were confirmed in Phase 1. The Prisma commands work from Phase 2
+on. Keep this section and `README.md` in sync._
 
 ## 5. Architecture and Organization
 
