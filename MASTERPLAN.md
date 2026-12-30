@@ -644,11 +644,11 @@ Error format and HTTP status codes:
 
 ## 9. Environments and Pipeline
 
-| Environment  | Source                       | Runtime                                                              | Database                | Pix simulation |
-| ------------ | ---------------------------- | -------------------------------------------------------------------- | ----------------------- | -------------- |
-| `local`      | working tree                 | Docker Compose (`web` + `db`)                                        | PostgreSQL in Compose   | enabled        |
-| `develop`    | `develop` branch             | Cloud Run `shelfpix-web-develop` (`moliveda-gcloudprojects-dev`)     | Neon (`develop` branch) | enabled        |
-| `production` | `main` branch (`vX.Y.Z` tag) | Cloud Run `shelfpix-web-production` (`moliveda-gcloudprojects-prod`) | Neon (`main` branch)    | enabled¹       |
+| Environment  | Source                       | Runtime                                                              | Database                          | Pix simulation |
+| ------------ | ---------------------------- | -------------------------------------------------------------------- | --------------------------------- | -------------- |
+| `local`      | working tree                 | Docker Compose (`web` + `db`)                                        | PostgreSQL in Compose             | enabled        |
+| `develop`    | `develop` branch             | Cloud Run `shelfpix-web-develop` (`moliveda-gcloudprojects-dev`)     | Neon `shelfpix`, branch `develop` | enabled        |
+| `production` | `main` branch (`vX.Y.Z` tag) | Cloud Run `shelfpix-web-production` (`moliveda-gcloudprojects-prod`) | Neon `shelfpix`, branch `main`    | enabled¹       |
 
 ¹ "Production" for this challenge is the live demo environment for evaluators and uses the staging
 gateway, so the simulation panel stays enabled and the UI shows a "sandbox environment" notice.
@@ -696,9 +696,16 @@ shared Workload Identity pool `github-pool`, provider `github-provider` (restric
 `repository_owner == 'M-oliveda'`) and the `cicd-deployer-<suffix>` service accounts (already
 holding `roles/run.admin` and `roles/iam.serviceAccountUser`) are reused, not created.
 `scripts/gcp-setup.sh <develop|production>` (D14, run by the owner) enables the APIs, creates
-`shelfpix-web-runtime`, binds `attribute.repository/M-oliveda/shelfpix-web` to the deployer with
+`shelfpix-web-runtime`, binds `attribute.repository/M-oliveda/shelfpix_web` to the deployer with
 `roles/iam.workloadIdentityUser`, and, for production, maps `shelfpix.moliveda.dev` and prints the
 DNS records. There is no Artifact Registry (D16) and no Secret Manager (D17).
+
+**Neon.** One Free-plan project, `shelfpix` (`plain-haze-49000436`), in `aws-us-east-2` (Ohio, the
+Neon region closest to Cloud Run's `us-central1`), PostgreSQL 18, database `shelfpix`. The default
+branch `main` serves production and its copy-on-write child `develop` serves develop, so develop
+migrations and test data never touch the demo. The app uses each branch's pooled URL
+(`DATABASE_URL`, `-pooler` host) and `prisma migrate deploy` the direct one (`DIRECT_DATABASE_URL`).
+Computes scale to zero after 5 idle minutes (Free plan default).
 
 | GitHub Environment | GCP project (number)                             | Deployer service account                                                  | Cloud Run service         |
 | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------- |
@@ -823,7 +830,7 @@ with them, and 200 on `/health`. Nothing is committed yet.
 | #   | Commit message                                                          | Files                                                                                                                                                                                                                         |
 | --- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `chore: :tada: initialize repository with project docs`                 | `README.md`, `MASTERPLAN.md`, `AGENTS.md`, `CLAUDE.md` (symlink), `.claude/settings.json` (agent permissions), `LICENSE` (AGPL-3.0), `.gitignore`, `.editorconfig`                                                            |
-| 2   | `build: :sparkles: scaffold next.js app with typescript and tailwind`   | `package.json`, `package-lock.json`, `.nvmrc`, `.npmrc`, `tsconfig.json`, `next.config.ts` (base), `src/app/globals.css`, `src/app/favicon.ico`, `src/app/icon.svg`, `public/.gitkeep`                                        |
+| 2   | `build: :sparkles: scaffold next.js app with typescript and tailwind`   | `package.json`, `package-lock.json`, `.nvmrc`, `.npmrc`, `tsconfig.json`, `next.config.ts` (base), `src/app/globals.css`, `src/app/favicon.ico`, `src/app/icon.svg`, `src/app/apple-icon.png`, `public/.gitkeep`              |
 | 3   | `build: :art: add prettier configuration`                               | `.prettierrc.json`, `.prettierignore`                                                                                                                                                                                         |
 | 4   | `build: :rotating_light: add eslint flat configuration`                 | `eslint.config.mjs`                                                                                                                                                                                                           |
 | 5   | `test: :white_check_mark: set up vitest with testing library and msw`   | `vitest.config.mts`, `vitest.setup.ts`, `src/test/*`, `src/lib/cn.ts` + test                                                                                                                                                  |
@@ -927,8 +934,20 @@ with them, and 200 on `/health`. Nothing is committed yet.
 
 ### Phase 9 — Deployment
 
-- [ ] Neon: project with `develop` and `main` branches (owner action B4).
-- [ ] GCP: `scripts/gcp-setup.sh develop` and `scripts/gcp-setup.sh production` (owner action B5).
+- [x] Neon: project with `develop` and `main` branches (owner action B4).
+  - Done (2026-12-30, with the owner's approval): project `shelfpix` (`plain-haze-49000436`, Free
+    plan, `aws-us-east-2`, PostgreSQL 18), database `shelfpix` owned by `shelfpix_owner`; default
+    branch `main` (production) and its child `develop`. Pooled and direct connection strings were
+    piped from `neon connection-string` into the GitHub Environment secrets without being printed.
+- [x] GCP: `scripts/gcp-setup.sh develop` and `scripts/gcp-setup.sh production` (owner action B5).
+  - Done (2026-12-30, run with the owner's approval): APIs enabled, `shelfpix-web-runtime` present
+    with no project roles in both projects, `M-oliveda/shelfpix_web` bound to `cicd-deployer-dev`
+    and `cicd-deployer-prod`; a second run reports no changes.
+- [x] GitHub Environments (owner action B8).
+  - Done (2026-12-30): `develop` (branch rule `develop`) and `production` (branch rule `main`) with
+    `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
+  - Done (2026-12-30): every secret in §9 and Appendix A is set (names checked with
+    `gh secret list`; values never displayed).
 - [ ] Deploy workflows (`develop` → develop, `main` → production) running `prisma migrate deploy`.
   - Done (2026-12-29): `build-push-deploy.yml`, `deploy-develop.yml`, `deploy-production.yml`,
     deploy jobs in `ci.yml`, `scripts/gcp-setup.sh` (D16–D19). Verified locally: `actionlint`,
