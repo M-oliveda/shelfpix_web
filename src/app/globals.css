@@ -219,6 +219,16 @@
     }
 }
 
+/* Loading shimmer used by the Skeleton component (Origin UI). */
+@keyframes shimmer {
+    0% {
+        background-position: -200% 0;
+    }
+    100% {
+        background-position: 200% 0;
+    }
+}
+
 /* ============================================================
    4. Global Scrollbar
    ============================================================ */
