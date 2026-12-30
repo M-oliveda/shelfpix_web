@@ -80,7 +80,8 @@
     "newPasswordRequired": "Crie uma senha.",
     "passwordTooShort": "Use pelo menos {passwordMin} caracteres.",
     "passwordTooLong": "Use no máximo {passwordMax} caracteres.",
-    "searchTooLong": "Use no máximo {searchMax} caracteres."
+    "searchTooLong": "Use no máximo {searchMax} caracteres.",
+    "dateRangeInvalid": "A data final deve ser igual ou posterior à data inicial."
   },
   "errors": {
     "UNEXPECTED": "Algo deu errado do nosso lado. Tente de novo em instantes.",

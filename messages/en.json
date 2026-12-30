@@ -80,7 +80,8 @@
     "newPasswordRequired": "Enter a password.",
     "passwordTooShort": "Use at least {passwordMin} characters.",
     "passwordTooLong": "Use at most {passwordMax} characters.",
-    "searchTooLong": "Use at most {searchMax} characters."
+    "searchTooLong": "Use at most {searchMax} characters.",
+    "dateRangeInvalid": "The end date must be on or after the start date."
   },
   "errors": {
     "UNEXPECTED": "Something went wrong on our side. Try again in a moment.",
