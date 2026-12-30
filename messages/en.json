@@ -13,7 +13,10 @@
   "header": {
     "home": "Shelfpix home",
     "primaryNav": "Main",
-    "account": "Account"
+    "account": "Account",
+    "catalog": "Catalog",
+    "cart": "Cart",
+    "cartItems": ", {count, plural, =0 {empty} one {# item} other {# items}}"
   },
   "localeSwitcher": {
     "label": "Language",
@@ -68,6 +71,15 @@
       "signingOut": "Signing out…",
       "signOutFailed": "Could not sign out. Try again."
     }
+  },
+  "sandboxBanner": {
+    "label": "Sandbox environment",
+    "message": "No real money moves here: Pix payments run against the Juntos Se Faz test gateway."
+  },
+  "footer": {
+    "tagline": "E-books and PDF guides, paid with Pix.",
+    "source": "Source code on GitHub",
+    "license": "Licensed under AGPL-3.0"
   },
   "validation": {
     "invalid": "Check this field.",

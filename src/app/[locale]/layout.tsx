@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SkipLink } from "@/components/layout/skip-link";
 import { MotionProvider } from "@/components/motion/motion-provider";
@@ -70,6 +71,7 @@ export default async function LocaleLayout({
                         <SkipLink />
                         <SiteHeader />
                         <MotionProvider>{children}</MotionProvider>
+                        <SiteFooter />
                     </AppProviders>
                 </NextIntlClientProvider>
             </body>
