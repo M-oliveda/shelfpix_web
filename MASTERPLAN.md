@@ -111,7 +111,7 @@ owner's request.**
 | D5  | Deployment       | **Google Cloud Run + Neon Postgres**; `local`, `develop`, `production` environments                                                                                                  | Container-native, scales to zero, deployed with `gcloud` + GitHub Actions; Neon offers a free tier.                                                  |
 | D6  | Commits          | **Conventional Commits + gitmoji**: `feat: :sparkles: add payment endpoint`                                                                                                          | Meets the standard requested in the brief while preserving the owner's gitmoji workflow.                                                             |
 | D7  | Language         | **English as the default language everywhere** (repository docs, Swagger/OpenAPI, seeded catalog, code, routes, API messages, default UI), with **`pt-BR` as a secondary UI locale** | International engineering standard, end-to-end consistency, and portfolio readiness; Portuguese browsers still land on `pt-BR` automatically (§6.8). |
-| D8  | Repository       | **`M-oliveda/shelfpix-web`, public**                                                                                                                                                 | Direct access for evaluators without permission requests.                                                                                            |
+| D8  | Repository       | **`M-oliveda/shelfpix_web`, public**                                                                                                                                                 | Direct access for evaluators without permission requests.                                                                                            |
 | D9  | Architecture     | **Single Next.js app** (UI + route handlers in `src/app/api/v1`)                                                                                                                     | Less infrastructure; TypeScript types and Zod schemas shared between front-end and back-end.                                                         |
 | D10 | Source of truth  | **Our database** is the source of truth for payment status                                                                                                                           | The gateway does not persist data or send webhooks (§5.2).                                                                                           |
 | D11 | Product name     | **Shelfpix**; repository `shelfpix-web`                                                                                                                                              | Real product name in English matching the default UI; the repo represents the product, not the hiring process.                                       |
@@ -489,7 +489,7 @@ as a secondary UI locale**.
 Reasons for this decision:
 
 - **International engineering standard.** English is the lingua franca of software development,
-  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix-web` is a public
+  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix_web` is a public
   product repository, writing all documentation and specifications in English makes the project
   immediately accessible to any engineer worldwide.
 - **End-to-end consistency.** Source code, Git commits, UI and API routes, API error codes and
@@ -849,7 +849,7 @@ with them, and 200 on `/health`. Nothing is committed yet.
 | 18  | `build: :whale: add postgres service to docker compose`                 | `docker-compose.yaml` (`db`: PostgreSQL 18, volume, healthcheck), `.env.example` (`DATABASE_URL`)                                                                                                                             |
 | 19  | `ci: :construction_worker: add ci workflow`                             | `.github/workflows/ci.yml`                                                                                                                                                                                                    |
 
-- [ ] Steps 1–2 on `main`; create `develop`; create the public repository `M-oliveda/shelfpix-web`
+- [ ] Steps 1–2 on `main`; create `develop`; create the public repository `M-oliveda/shelfpix_web`
       and push both branches (owner action B3). Steps 3–19 on `feature/tooling`, merged into
       `develop` with `--no-ff`.
 - [ ] Commits 1–19 (files ready in the working tree).

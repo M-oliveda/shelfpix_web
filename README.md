@@ -166,7 +166,7 @@ _Final commands to be confirmed in Phase 1._
 
 ```bash
 git clone https://github.com/M-oliveda/shelfpix_web.git
-cd shelfpix-web
+cd shelfpix_web
 cp .env.example .env                                  # fill in JSF_API_TOKEN and ADMIN_*
 docker compose up --build -d                          # app + PostgreSQL
 docker compose exec web npx prisma migrate deploy     # create database tables
@@ -500,7 +500,7 @@ content, source code, commit messages, UI/API routes, API error messages, and th
 Key reasons for this decision:
 
 - **International engineering standard.** English is the universal language of software engineering,
-  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix-web` is a public
+  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix_web` is a public
   product repository, authoring documentation and specifications in English makes the codebase
   immediately readable to any engineer or reviewer worldwide.
 - **End-to-end consistency.** Code, Git history, routes, API error codes and messages, OpenAPI

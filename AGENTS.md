@@ -33,7 +33,7 @@ contains both the UI (bilingual `en`/`pt-BR`, English as default) and the `/api/
 by **PostgreSQL + Prisma**, custom session authentication (customer and `ADMIN`), **OpenAPI/Swagger
 UI** documentation, Docker for local development, and deployment to **Cloud Run + Neon**. Evaluation
 weights UX (20%), payment flow (20%), front-end (15%), back-end (15%), security (10%), data modeling
-(10%), and Git/documentation (10%). Public repository: `M-oliveda/shelfpix-web`. Owner: Mauricio
+(10%), and Git/documentation (10%). Public repository: `M-oliveda/shelfpix_web`. Owner: Mauricio
 Oliveda.
 
 ## 3. Tech Stack
