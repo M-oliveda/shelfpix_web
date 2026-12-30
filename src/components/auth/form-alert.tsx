@@ -1,6 +1,5 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-
-import { ERROR_REFERENCE_LABEL } from "@/config/auth";
 
 export type FormAlertProps = {
     message: string;
@@ -10,6 +9,7 @@ export type FormAlertProps = {
 
 /** Form-level error, announced as soon as it appears. */
 export function FormAlert({ message, correlationId }: FormAlertProps): ReactNode {
+    const t = useTranslations("common");
     return (
         <div
             role="alert"
@@ -18,7 +18,7 @@ export function FormAlert({ message, correlationId }: FormAlertProps): ReactNode
             <p>{message}</p>
             {correlationId && (
                 <p className="mt-1 text-xs">
-                    {ERROR_REFERENCE_LABEL}: <code>{correlationId}</code>
+                    {t("reference")}: <code>{correlationId}</code>
                 </p>
             )}
         </div>

@@ -36,23 +36,23 @@ describe("registerSchema", () => {
 
     it("requires every field", () => {
         expect(fieldErrors(registerSchema.safeParse({}))).toEqual({
-            name: ["Enter your name."],
-            email: ["Enter your email address."],
-            password: ["Enter a password."],
+            name: ["nameRequired"],
+            email: ["emailRequired"],
+            password: ["newPasswordRequired"],
         });
     });
 
     it("rejects a blank name and a malformed email", () => {
         expect(
             fieldErrors(registerSchema.safeParse({ ...valid, name: "   ", email: "not-an-email" })),
-        ).toEqual({ name: ["Enter your name."], email: ["Enter a valid email address."] });
+        ).toEqual({ name: ["nameRequired"], email: ["emailInvalid"] });
     });
 
     it("rejects an over-long email", () => {
         const email = `${"a".repeat(EMAIL_MAX_LENGTH)}@example.com`;
 
         expect(fieldErrors(registerSchema.safeParse({ ...valid, email })).email).toEqual([
-            "Email address is too long.",
+            "emailTooLong",
         ]);
     });
 
@@ -64,7 +64,7 @@ describe("registerSchema", () => {
                     password: "x".repeat(PASSWORD_MIN_LENGTH - 1),
                 }),
             ).password,
-        ).toEqual([`Use at least ${PASSWORD_MIN_LENGTH} characters.`]);
+        ).toEqual(["passwordTooShort"]);
         expect(
             registerSchema.safeParse({ ...valid, password: "x".repeat(PASSWORD_MIN_LENGTH) })
                 .success,
@@ -76,7 +76,7 @@ describe("registerSchema", () => {
                     password: "x".repeat(PASSWORD_MAX_LENGTH + 1),
                 }),
             ).password,
-        ).toEqual([`Use at most ${PASSWORD_MAX_LENGTH} characters.`]);
+        ).toEqual(["passwordTooLong"]);
     });
 });
 
@@ -90,8 +90,8 @@ describe("loginSchema", () => {
 
     it("requires email and password", () => {
         expect(fieldErrors(loginSchema.safeParse({ email: "", password: "" }))).toEqual({
-            email: ["Enter your email address."],
-            password: ["Enter your password."],
+            email: ["emailRequired"],
+            password: ["passwordRequired"],
         });
     });
 });

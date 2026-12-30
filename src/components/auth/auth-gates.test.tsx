@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 
-import { authCopy } from "@/config/auth";
+import { renderWithIntl, translator } from "@/test/intl";
 
 import { SignInGate, SignUpGate } from "./auth-gates";
 import { AuthFormFallback, AuthPageShell } from "./auth-page-shell";
@@ -13,10 +13,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/auth/guards", () => ({ getCurrentUser: mocks.getCurrentUser }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("next/navigation")>()),
     redirect: mocks.redirect,
     useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
 }));
+
+const signIn = translator("auth.signIn");
+const signUp = translator("auth.signUp");
 
 const params = (value: Record<string, string | string[] | undefined>) => Promise.resolve(value);
 
@@ -24,12 +28,12 @@ describe("SignInGate", () => {
     it("shows the form and a sign-up link that keeps `next`", async () => {
         mocks.getCurrentUser.mockResolvedValue(null);
 
-        render(await SignInGate({ searchParams: params({ next: "/orders" }) }));
+        renderWithIntl(await SignInGate({ searchParams: params({ next: "/orders" }) }));
 
-        expect(screen.getByRole("button", { name: authCopy.signIn.submit })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: authCopy.signIn.switchLink })).toHaveAttribute(
+        expect(screen.getByRole("button", { name: signIn("submit") })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: signIn("switchLink") })).toHaveAttribute(
             "href",
-            "/sign-up?next=%2Forders",
+            "/en/sign-up?next=%2Forders",
         );
     });
 
@@ -38,8 +42,8 @@ describe("SignInGate", () => {
 
         await expect(
             SignInGate({ searchParams: params({ next: "//evil.example" }) }),
-        ).rejects.toThrow("NEXT_REDIRECT /");
-        expect(mocks.redirect).toHaveBeenCalledWith("/");
+        ).rejects.toThrow("NEXT_REDIRECT /en");
+        expect(mocks.redirect).toHaveBeenCalledWith("/en");
     });
 });
 
@@ -47,12 +51,12 @@ describe("SignUpGate", () => {
     it("shows the form with a plain sign-in link by default", async () => {
         mocks.getCurrentUser.mockResolvedValue(null);
 
-        render(await SignUpGate({ searchParams: params({}) }));
+        renderWithIntl(await SignUpGate({ searchParams: params({}) }));
 
-        expect(screen.getByRole("button", { name: authCopy.signUp.submit })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: authCopy.signUp.switchLink })).toHaveAttribute(
+        expect(screen.getByRole("button", { name: signUp("submit") })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: signUp("switchLink") })).toHaveAttribute(
             "href",
-            "/sign-in",
+            "/en/sign-in",
         );
     });
 
@@ -60,22 +64,22 @@ describe("SignUpGate", () => {
         mocks.getCurrentUser.mockResolvedValue({ id: "u1" });
 
         await expect(SignUpGate({ searchParams: params({ next: "/cart" }) })).rejects.toThrow(
-            "NEXT_REDIRECT /cart",
+            "NEXT_REDIRECT /en/cart",
         );
     });
 });
 
 describe("AuthPageShell", () => {
     it("renders one h1, the description and a loading status", () => {
-        render(
+        renderWithIntl(
             <AuthPageShell title="Sign in" description="Welcome back.">
-                <AuthFormFallback label={authCopy.loading} />
+                <AuthFormFallback label={translator("common")("loading")} />
             </AuthPageShell>,
         );
 
         expect(screen.getByRole("main")).toHaveAttribute("id", "main");
         expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
         expect(screen.getByText("Welcome back.")).toBeInTheDocument();
-        expect(screen.getByRole("status")).toHaveTextContent(authCopy.loading);
+        expect(screen.getByRole("status")).toHaveTextContent(translator("common")("loading"));
     });
 });

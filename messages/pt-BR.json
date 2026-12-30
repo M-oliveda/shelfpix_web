@@ -1,0 +1,94 @@
+{
+  "metadata": {
+    "title": "Shelfpix — E-books e guias em PDF, pagos com Pix",
+    "titleTemplate": "%s — Shelfpix",
+    "description": "Explore e-books e guias em PDF e pague com Pix em um ambiente de testes.",
+    "ogLocale": "pt_BR"
+  },
+  "common": {
+    "skipLink": "Pular para o conteúdo principal",
+    "loading": "Carregando…",
+    "reference": "Referência"
+  },
+  "header": {
+    "home": "Página inicial da Shelfpix",
+    "primaryNav": "Principal",
+    "account": "Conta"
+  },
+  "localeSwitcher": {
+    "label": "Idioma",
+    "en": "English",
+    "pt-BR": "Português (Brasil)"
+  },
+  "statusPages": {
+    "notFound": {
+      "eyebrow": "Erro 404",
+      "title": "Não encontramos essa página",
+      "description": "O link pode estar quebrado ou a página pode ter mudado de lugar. Tudo o que a Shelfpix oferece começa na página inicial.",
+      "home": "Voltar para a página inicial"
+    },
+    "error": {
+      "eyebrow": "Algo deu errado",
+      "title": "Esta página não carregou direito",
+      "description": "Provavelmente é um problema temporário do nosso lado. Tente de novo ou volte para a página inicial.",
+      "retry": "Tentar de novo",
+      "home": "Voltar para a página inicial"
+    }
+  },
+  "auth": {
+    "signIn": {
+      "metaTitle": "Entrar",
+      "title": "Entrar",
+      "description": "Que bom ver você de novo. Entre para finalizar compras e acompanhar seus pedidos.",
+      "email": "E-mail",
+      "password": "Senha",
+      "submit": "Entrar",
+      "submitting": "Entrando…",
+      "switchPrompt": "Novo na Shelfpix?",
+      "switchLink": "Criar uma conta"
+    },
+    "signUp": {
+      "metaTitle": "Criar uma conta",
+      "title": "Criar uma conta",
+      "description": "Cadastre-se para comprar e-books e pagar com Pix no ambiente de testes.",
+      "name": "Nome",
+      "email": "E-mail",
+      "password": "Senha",
+      "passwordHint": "Pelo menos {passwordMin} caracteres.",
+      "submit": "Criar conta",
+      "submitting": "Criando conta…",
+      "switchPrompt": "Já tem uma conta?",
+      "switchLink": "Entrar"
+    },
+    "userMenu": {
+      "signIn": "Entrar",
+      "signUp": "Cadastrar",
+      "signedInAs": "Conectado como",
+      "signOut": "Sair",
+      "signingOut": "Saindo…",
+      "signOutFailed": "Não foi possível sair. Tente de novo."
+    }
+  },
+  "validation": {
+    "invalid": "Confira este campo.",
+    "emailRequired": "Informe seu e-mail.",
+    "emailTooLong": "O e-mail é longo demais.",
+    "emailInvalid": "Informe um e-mail válido.",
+    "nameRequired": "Informe seu nome.",
+    "nameTooLong": "Use no máximo {nameMax} caracteres.",
+    "passwordRequired": "Informe sua senha.",
+    "newPasswordRequired": "Crie uma senha.",
+    "passwordTooShort": "Use pelo menos {passwordMin} caracteres.",
+    "passwordTooLong": "Use no máximo {passwordMax} caracteres."
+  },
+  "errors": {
+    "UNEXPECTED": "Algo deu errado do nosso lado. Tente de novo em instantes.",
+    "INVALID_CREDENTIALS": "E-mail ou senha incorretos.",
+    "EMAIL_TAKEN": "Já existe uma conta com este e-mail. Tente entrar.",
+    "RATE_LIMITED": "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+    "VALIDATION_FAILED": "Alguns campos precisam de atenção.",
+    "ORIGIN_NOT_ALLOWED": "Esta requisição foi bloqueada para sua segurança. Recarregue a página e tente de novo.",
+    "NETWORK_ERROR": "Não conseguimos falar com a Shelfpix. Verifique sua conexão e tente de novo.",
+    "UNAUTHENTICATED": "Sua sessão terminou. Entre de novo para continuar."
+  }
+}

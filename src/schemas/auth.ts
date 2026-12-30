@@ -12,27 +12,38 @@ export const EMAIL_MAX_LENGTH = 254;
 
 export const USER_ROLES = ["CUSTOMER", "ADMIN"] as const;
 
+/**
+ * Validation messages are stable keys of the `validation` namespace in `messages/*.json`, not
+ * sentences: the API returns them in `details.fieldErrors` and the UI translates them
+ * (MASTERPLAN §6.7). These values fill the keys' placeholders.
+ */
+export const VALIDATION_VALUES = {
+    nameMax: NAME_MAX_LENGTH,
+    passwordMin: PASSWORD_MIN_LENGTH,
+    passwordMax: PASSWORD_MAX_LENGTH,
+} as const;
+
 /** Email as stored: trimmed and lowercased, so sign-in is case-insensitive. */
 export const emailSchema = z
-    .string({ error: "Enter your email address." })
+    .string({ error: "emailRequired" })
     .trim()
     .toLowerCase()
-    .min(1, "Enter your email address.")
-    .max(EMAIL_MAX_LENGTH, "Email address is too long.")
-    .pipe(z.email("Enter a valid email address."));
+    .min(1, "emailRequired")
+    .max(EMAIL_MAX_LENGTH, "emailTooLong")
+    .pipe(z.email("emailInvalid"));
 
 /** Body of `POST /api/v1/auth/register`, shared by the sign-up form. */
 export const registerSchema = z.object({
     name: z
-        .string({ error: "Enter your name." })
+        .string({ error: "nameRequired" })
         .trim()
-        .min(1, "Enter your name.")
-        .max(NAME_MAX_LENGTH, `Use at most ${NAME_MAX_LENGTH} characters.`),
+        .min(1, "nameRequired")
+        .max(NAME_MAX_LENGTH, "nameTooLong"),
     email: emailSchema,
     password: z
-        .string({ error: "Enter a password." })
-        .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)
-        .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`),
+        .string({ error: "newPasswordRequired" })
+        .min(PASSWORD_MIN_LENGTH, "passwordTooShort")
+        .max(PASSWORD_MAX_LENGTH, "passwordTooLong"),
 });
 
 /**
@@ -42,9 +53,9 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
     email: emailSchema,
     password: z
-        .string({ error: "Enter your password." })
-        .min(1, "Enter your password.")
-        .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters.`),
+        .string({ error: "passwordRequired" })
+        .min(1, "passwordRequired")
+        .max(PASSWORD_MAX_LENGTH, "passwordTooLong"),
 });
 
 /** The user as the API returns it: never the password hash. */

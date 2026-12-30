@@ -1,18 +1,23 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { API_ERROR_MESSAGES, authCopy } from "@/config/auth";
+import { renderWithIntl, translator } from "@/test/intl";
 import { server, setupMswServer } from "@/test/msw";
 
 import { SignInForm } from "./sign-in-form";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("next/navigation")>()),
+    useRouter: () => router,
+}));
 
 setupMswServer();
 
-const copy = authCopy.signIn;
+const copy = translator("auth.signIn");
+const errors = translator("errors");
+const validation = translator("validation");
 const USER = {
     id: "6f1c2b8e-1d2c-4a8b-9c3d-2e4f5a6b7c8d",
     name: "Grace",
@@ -22,23 +27,23 @@ const USER = {
 };
 
 function setup(): ReturnType<typeof userEvent.setup> {
-    render(<SignInForm next="/orders" />);
+    renderWithIntl(<SignInForm next="/orders" />);
     return userEvent.setup();
 }
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-    await user.type(screen.getByLabelText(copy.email), "Grace@Example.com");
-    await user.type(screen.getByLabelText(copy.password), "a password");
-    await user.click(screen.getByRole("button", { name: copy.submit }));
+    await user.type(screen.getByLabelText(copy("email")), "Grace@Example.com");
+    await user.type(screen.getByLabelText(copy("password")), "a password");
+    await user.click(screen.getByRole("button", { name: copy("submit") }));
 }
 
 describe("SignInForm", () => {
     it("labels its fields with sign-in autocomplete hints", () => {
         setup();
 
-        expect(screen.getByLabelText(copy.email)).toHaveAttribute("autocomplete", "email");
-        expect(screen.getByLabelText(copy.password)).toHaveAttribute("type", "password");
-        expect(screen.getByLabelText(copy.password)).toHaveAttribute(
+        expect(screen.getByLabelText(copy("email"))).toHaveAttribute("autocomplete", "email");
+        expect(screen.getByLabelText(copy("password"))).toHaveAttribute("type", "password");
+        expect(screen.getByLabelText(copy("password"))).toHaveAttribute(
             "autocomplete",
             "current-password",
         );
@@ -47,13 +52,13 @@ describe("SignInForm", () => {
     it("validates on submit, marks fields invalid and focuses the first one", async () => {
         const user = setup();
 
-        await user.click(screen.getByRole("button", { name: copy.submit }));
+        await user.click(screen.getByRole("button", { name: copy("submit") }));
 
-        const email = screen.getByLabelText(copy.email);
+        const email = screen.getByLabelText(copy("email"));
         expect(email).toHaveAttribute("aria-invalid", "true");
-        expect(email).toHaveAccessibleDescription("Enter your email address.");
-        expect(screen.getByLabelText(copy.password)).toHaveAccessibleDescription(
-            "Enter your password.",
+        expect(email).toHaveAccessibleDescription(validation("emailRequired"));
+        expect(screen.getByLabelText(copy("password"))).toHaveAccessibleDescription(
+            validation("passwordRequired"),
         );
         await waitFor(() => expect(email).toHaveFocus());
     });
@@ -70,7 +75,7 @@ describe("SignInForm", () => {
 
         await fillAndSubmit(user);
 
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/orders"));
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en/orders"));
         expect(router.refresh).toHaveBeenCalled();
         expect(body).toEqual({ email: "grace@example.com", password: "a password" });
     });
@@ -90,7 +95,7 @@ describe("SignInForm", () => {
 
         await fillAndSubmit(user);
 
-        const pending = await screen.findByRole("button", { name: copy.submitting });
+        const pending = await screen.findByRole("button", { name: copy("submitting") });
         expect(pending).toBeDisabled();
         release();
         await waitFor(() => expect(router.replace).toHaveBeenCalled());
@@ -115,12 +120,10 @@ describe("SignInForm", () => {
 
         await fillAndSubmit(user);
 
-        expect(await screen.findByRole("alert")).toHaveTextContent(
-            API_ERROR_MESSAGES.INVALID_CREDENTIALS ?? "",
-        );
+        expect(await screen.findByRole("alert")).toHaveTextContent(errors("INVALID_CREDENTIALS"));
         expect(screen.queryByText("c-1")).not.toBeInTheDocument();
         expect(router.replace).not.toHaveBeenCalled();
-        expect(screen.getByRole("button", { name: copy.submit })).toBeEnabled();
+        expect(screen.getByRole("button", { name: copy("submit") })).toBeEnabled();
     });
 
     it("shows server-side field errors on their fields", async () => {
@@ -131,7 +134,7 @@ describe("SignInForm", () => {
                         error: {
                             code: "VALIDATION_FAILED",
                             message: "Validation failed: email",
-                            details: { fieldErrors: { email: ["Enter a valid email address."] } },
+                            details: { fieldErrors: { email: ["emailInvalid"] } },
                             correlationId: "c-2",
                         },
                     },
@@ -144,8 +147,8 @@ describe("SignInForm", () => {
         await fillAndSubmit(user);
 
         await waitFor(() =>
-            expect(screen.getByLabelText(copy.email)).toHaveAccessibleDescription(
-                "Enter a valid email address.",
+            expect(screen.getByLabelText(copy("email"))).toHaveAccessibleDescription(
+                validation("emailInvalid"),
             ),
         );
     });

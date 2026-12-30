@@ -1,19 +1,21 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
-import { authCopy } from "@/config/auth";
+import { useRouter } from "@/i18n/navigation";
+import { useApiErrorMessage, useValidationMessage } from "@/i18n/use-error-messages";
 import { apiFetch } from "@/lib/api-client";
 import {
     type RegisterData,
     type RegisterInput,
     registerSchema,
     type UserResponse,
+    VALIDATION_VALUES,
 } from "@/schemas/auth";
 
 import { FormAlert } from "./form-alert";
@@ -25,11 +27,13 @@ export type SignUpFormProps = {
     next: string;
 };
 
-const copy = authCopy.signUp;
 const FIELDS = ["name", "email", "password"] as const;
 
 /** Account creation, validated with the same schema as `POST /api/v1/auth/register`. */
 export function SignUpForm({ next }: SignUpFormProps): ReactNode {
+    const t = useTranslations("auth.signUp");
+    const apiErrorMessage = useApiErrorMessage();
+    const validationMessage = useValidationMessage();
     const router = useRouter();
     const [formError, setFormError] = useState<FormErrorState | null>(null);
     const {
@@ -64,33 +68,33 @@ export function SignUpForm({ next }: SignUpFormProps): ReactNode {
             <FieldGroup>
                 {formError && (
                     <FormAlert
-                        message={formError.message}
+                        message={apiErrorMessage(formError.code)}
                         correlationId={formError.correlationId}
                     />
                 )}
                 <TextField
                     id="sign-up-name"
-                    label={copy.name}
+                    label={t("name")}
                     autoComplete="name"
-                    error={errors.name?.message}
+                    error={validationMessage(errors.name?.message)}
                     {...register("name")}
                 />
                 <TextField
                     id="sign-up-email"
-                    label={copy.email}
+                    label={t("email")}
                     type="email"
                     autoComplete="email"
                     inputMode="email"
-                    error={errors.email?.message}
+                    error={validationMessage(errors.email?.message)}
                     {...register("email")}
                 />
                 <TextField
                     id="sign-up-password"
-                    label={copy.password}
+                    label={t("password")}
                     type="password"
                     autoComplete="new-password"
-                    hint={copy.passwordHint}
-                    error={errors.password?.message}
+                    hint={t("passwordHint", VALIDATION_VALUES)}
+                    error={validationMessage(errors.password?.message)}
                     {...register("password")}
                 />
                 <Button
@@ -99,7 +103,7 @@ export function SignUpForm({ next }: SignUpFormProps): ReactNode {
                     disabled={isSubmitting}
                     className="min-h-11 w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid"
                 >
-                    {isSubmitting ? copy.submitting : copy.submit}
+                    {isSubmitting ? t("submitting") : t("submit")}
                 </Button>
             </FieldGroup>
         </form>

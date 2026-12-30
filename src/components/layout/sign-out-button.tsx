@@ -1,19 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { authCopy } from "@/config/auth";
+import { useRouter } from "@/i18n/navigation";
 import { ApiError, apiFetch } from "@/lib/api-client";
-
-const copy = authCopy.userMenu;
 
 /**
  * Ends the session through `POST /api/v1/auth/logout`, then returns to the home page. A 401 means
  * the session was already gone, which counts as signed out.
  */
 export function SignOutButton(): ReactNode {
+    const t = useTranslations("auth.userMenu");
     const router = useRouter();
     const [isPending, setIsPending] = useState(false);
     const [hasFailed, setHasFailed] = useState(false);
@@ -42,11 +41,11 @@ export function SignOutButton(): ReactNode {
                 disabled={isPending}
                 className="min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid"
             >
-                {isPending ? copy.signingOut : copy.signOut}
+                {isPending ? t("signingOut") : t("signOut")}
             </Button>
             {hasFailed && (
                 <p role="alert" className="text-sm text-destructive">
-                    {copy.signOutFailed}
+                    {t("signOutFailed")}
                 </p>
             )}
         </>

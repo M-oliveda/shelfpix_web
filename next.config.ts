@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 import { buildSecurityHeaders } from "./src/lib/security-headers";
 
@@ -16,6 +17,10 @@ const nextConfig: NextConfig = {
         qualities: [75],
     },
     partialPrefetching: true,
+    experimental: {
+        // `app/global-not-found.tsx`: 404 for URLs outside every locale (the root layout is `[locale]`).
+        globalNotFound: true,
+    },
     turbopack: {
         rules: {
             "*.css": {
@@ -29,4 +34,7 @@ const nextConfig: NextConfig = {
     },
 };
 
-export default nextConfig;
+// Wires `src/i18n/request.ts` into next-intl (MASTERPLAN §6.7).
+const withNextIntl = createNextIntlPlugin();
+
+export default withNextIntl(nextConfig);

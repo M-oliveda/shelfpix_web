@@ -1,22 +1,25 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { authCopy } from "@/config/auth";
+import { renderWithIntl, translator } from "@/test/intl";
 import { server, setupMswServer } from "@/test/msw";
 
 import { SignOutButton } from "./sign-out-button";
 
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("next/navigation")>()),
+    useRouter: () => router,
+}));
 
 setupMswServer();
 
-const copy = authCopy.userMenu;
+const copy = translator("auth.userMenu");
 
 async function clickSignOut(): Promise<void> {
-    render(<SignOutButton />);
-    await userEvent.setup().click(screen.getByRole("button", { name: copy.signOut }));
+    renderWithIntl(<SignOutButton />);
+    await userEvent.setup().click(screen.getByRole("button", { name: copy("signOut") }));
 }
 
 describe("SignOutButton", () => {
@@ -27,7 +30,7 @@ describe("SignOutButton", () => {
 
         await clickSignOut();
 
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en"));
         expect(router.refresh).toHaveBeenCalled();
     });
 
@@ -43,7 +46,7 @@ describe("SignOutButton", () => {
 
         await clickSignOut();
 
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/en"));
     });
 
     it("reports other failures and lets the user retry", async () => {
@@ -51,8 +54,8 @@ describe("SignOutButton", () => {
 
         await clickSignOut();
 
-        expect(await screen.findByRole("alert")).toHaveTextContent(copy.signOutFailed);
-        expect(screen.getByRole("button", { name: copy.signOut })).toBeEnabled();
+        expect(await screen.findByRole("alert")).toHaveTextContent(copy("signOutFailed"));
+        expect(screen.getByRole("button", { name: copy("signOut") })).toBeEnabled();
         expect(router.replace).not.toHaveBeenCalled();
     });
 });

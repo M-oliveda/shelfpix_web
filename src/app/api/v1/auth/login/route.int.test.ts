@@ -96,7 +96,7 @@ describe("POST /api/v1/auth/login", () => {
 
         expect(response.status).toBe(400);
         expect((await response.json()).error.details.fieldErrors).toEqual({
-            password: ["Enter your password."],
+            password: ["passwordRequired"],
         });
     });
 

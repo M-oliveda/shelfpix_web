@@ -1,9 +1,9 @@
 import "server-only";
 
-import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
-import { authCopy } from "@/config/auth";
+import { redirect } from "@/i18n/navigation";
 import { safeRedirectPath } from "@/lib/safe-redirect";
 import { getCurrentUser } from "@/server/auth/guards";
 
@@ -21,21 +21,21 @@ export type AuthGateProps = {
  */
 async function resolveNext(searchParams: AuthGateProps["searchParams"]): Promise<string> {
     const next = safeRedirectPath((await searchParams).next);
-    if (await getCurrentUser()) redirect(next);
+    if (await getCurrentUser()) redirect({ href: next, locale: await getLocale() });
     return next;
 }
 
 /** Sign-in card, or a redirect for signed-in visitors. */
 export async function SignInGate({ searchParams }: AuthGateProps): Promise<ReactNode> {
     const next = await resolveNext(searchParams);
-    const copy = authCopy.signIn;
+    const t = await getTranslations("auth.signIn");
 
     return (
         <AuthCard
             footer={
                 <AuthSwitchLink
-                    prompt={copy.switchPrompt}
-                    label={copy.switchLink}
+                    prompt={t("switchPrompt")}
+                    label={t("switchLink")}
                     pathname="/sign-up"
                     next={next}
                 />
@@ -49,14 +49,14 @@ export async function SignInGate({ searchParams }: AuthGateProps): Promise<React
 /** Sign-up card, or a redirect for signed-in visitors. */
 export async function SignUpGate({ searchParams }: AuthGateProps): Promise<ReactNode> {
     const next = await resolveNext(searchParams);
-    const copy = authCopy.signUp;
+    const t = await getTranslations("auth.signUp");
 
     return (
         <AuthCard
             footer={
                 <AuthSwitchLink
-                    prompt={copy.switchPrompt}
-                    label={copy.switchLink}
+                    prompt={t("switchPrompt")}
+                    label={t("switchLink")}
                     pathname="/sign-in"
                     next={next}
                 />

@@ -1,11 +1,12 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { site } from "@/config/site";
 import { buttonVariants } from "@/lib/button-variants";
 import { cn } from "@/lib/cn";
 
 /** First focusable element on the page; visible only while focused (MASTERPLAN §6.6). */
 export function SkipLink(): ReactNode {
+    const t = useTranslations("common");
     return (
         <a
             href="#main"
@@ -17,7 +18,7 @@ export function SkipLink(): ReactNode {
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid",
             )}
         >
-            {site.skipLink}
+            {t("skipLink")}
         </a>
     );
 }
