@@ -164,7 +164,6 @@
     "itemsLabel": "Itens",
     "lineQuantity": "{count} × {price}",
     "total": "Total",
-    "awaitingPayment": "Este pedido está aguardando pagamento. O pagamento com Pix é o próximo passo.",
     "backToCatalog": "Voltar ao catálogo",
     "status": {
       "PENDING_PAYMENT": "Aguardando pagamento",

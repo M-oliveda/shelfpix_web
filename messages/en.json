@@ -164,7 +164,6 @@
     "itemsLabel": "Items",
     "lineQuantity": "{count} × {price}",
     "total": "Total",
-    "awaitingPayment": "This order is waiting for payment. Pix payment is the next step.",
     "backToCatalog": "Back to the catalog",
     "status": {
       "PENDING_PAYMENT": "Awaiting payment",
