@@ -1,6 +1,7 @@
 import { healthResponse } from "@/lib/health";
+import { isDatabaseReady } from "@/server/services/health.service";
 
-/** Readiness probe: trivial until the database lands; Phase 2 adds the PostgreSQL check (MASTERPLAN §7). */
+/** Readiness probe: 200 while PostgreSQL answers, 503 otherwise (MASTERPLAN §7). */
 export function GET(): Promise<Response> {
-    return healthResponse();
+    return healthResponse(isDatabaseReady);
 }
