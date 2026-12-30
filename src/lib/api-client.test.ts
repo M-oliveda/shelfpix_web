@@ -72,6 +72,33 @@ describe("apiFetch", () => {
         });
     });
 
+    it("exposes other error details", async () => {
+        server.use(
+            http.post("*/api/v1/orders", () =>
+                HttpResponse.json(
+                    {
+                        error: {
+                            code: "PRODUCT_UNAVAILABLE",
+                            message: "Gone.",
+                            details: { productIds: ["p1"] },
+                            correlationId: "corr-2",
+                        },
+                    },
+                    { status: 422 },
+                ),
+            ),
+        );
+
+        await expect(
+            apiFetch("/api/v1/orders", { method: "POST", body: {} }),
+        ).rejects.toMatchObject({
+            status: 422,
+            code: "PRODUCT_UNAVAILABLE",
+            details: { productIds: ["p1"] },
+            fieldErrors: undefined,
+        });
+    });
+
     it("reports a body without a usable error as UNEXPECTED_RESPONSE", async () => {
         server.use(
             http.get("*/api/v1/html", () =>

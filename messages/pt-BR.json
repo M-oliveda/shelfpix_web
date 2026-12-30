@@ -139,6 +139,41 @@
     "checkout": "Ir para o checkout",
     "continueShopping": "Continuar comprando"
   },
+  "checkout": {
+    "metaTitle": "Checkout",
+    "title": "Checkout",
+    "description": "Revise seu pedido. Você pagará com Pix na próxima página.",
+    "emptyTitle": "Nada para finalizar",
+    "emptyDescription": "Seu carrinho está vazio. Adicione um livro do catálogo primeiro.",
+    "itemsLabel": "Itens do pedido",
+    "lineQuantity": "{count} × {price}",
+    "total": "Total estimado",
+    "editCart": "Editar carrinho",
+    "placeOrder": "Fazer pedido",
+    "placing": "Fazendo pedido…",
+    "placed": "Pedido feito. Abrindo…",
+    "removeUnavailable": "Remover itens indisponíveis",
+    "signInAgain": "Entrar novamente"
+  },
+  "orders": {
+    "metaTitle": "Pedido",
+    "title": "Detalhes do pedido",
+    "reference": "Pedido {id}",
+    "placedOn": "Feito em {date}",
+    "statusLabel": "Status",
+    "itemsLabel": "Itens",
+    "lineQuantity": "{count} × {price}",
+    "total": "Total",
+    "awaitingPayment": "Este pedido está aguardando pagamento. O pagamento com Pix é o próximo passo.",
+    "backToCatalog": "Voltar ao catálogo",
+    "status": {
+      "PENDING_PAYMENT": "Aguardando pagamento",
+      "PAID": "Pago",
+      "PAYMENT_FAILED": "Pagamento falhou",
+      "CANCELLED": "Cancelado",
+      "REFUNDED": "Reembolsado"
+    }
+  },
   "validation": {
     "invalid": "Confira este campo.",
     "emailRequired": "Informe seu e-mail.",
@@ -161,6 +196,13 @@
     "VALIDATION_FAILED": "Alguns campos precisam de atenção.",
     "ORIGIN_NOT_ALLOWED": "Esta requisição foi bloqueada para sua segurança. Recarregue a página e tente de novo.",
     "NETWORK_ERROR": "Não conseguimos falar com a Shelfpix. Verifique sua conexão e tente de novo.",
-    "UNAUTHENTICATED": "Sua sessão terminou. Entre de novo para continuar."
+    "UNAUTHENTICATED": "Sua sessão terminou. Entre de novo para continuar.",
+    "FORBIDDEN": "Você não tem permissão para fazer isso.",
+    "NOT_FOUND": "Não encontramos o que você procurava.",
+    "PRODUCT_NOT_FOUND": "Este livro não está disponível.",
+    "ORDER_NOT_FOUND": "Não encontramos este pedido.",
+    "ORDER_EMPTY": "Seu carrinho está vazio. Adicione um livro antes de fazer o pedido.",
+    "ORDER_INVALID_QUANTITY": "Cada livro pode ter de 1 a 5 cópias. Ajuste o carrinho e tente novamente.",
+    "PRODUCT_UNAVAILABLE": "Alguns livros do seu carrinho não estão mais disponíveis. Remova-os e tente novamente."
   }
 }

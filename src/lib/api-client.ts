@@ -7,17 +7,24 @@ export class ApiError extends Error {
     readonly code: string;
     readonly correlationId: string | undefined;
     readonly fieldErrors: FieldErrors | undefined;
+    /** The error body's `details`, e.g. `productIds` of a `PRODUCT_UNAVAILABLE` 422. */
+    readonly details: Record<string, unknown> | undefined;
 
     constructor(
         status: number,
         code: string,
-        options: { correlationId?: string; fieldErrors?: FieldErrors } = {},
+        options: {
+            correlationId?: string;
+            fieldErrors?: FieldErrors;
+            details?: Record<string, unknown>;
+        } = {},
     ) {
         super(`API request failed with ${status} ${code}`);
         this.status = status;
         this.code = code;
         this.correlationId = options.correlationId;
         this.fieldErrors = options.fieldErrors;
+        this.details = options.details;
     }
 }
 
@@ -32,7 +39,7 @@ type ErrorPayload = {
     error?: {
         code?: unknown;
         correlationId?: unknown;
-        details?: { fieldErrors?: FieldErrors };
+        details?: { fieldErrors?: FieldErrors } & Record<string, unknown>;
     };
 };
 
@@ -75,6 +82,7 @@ export async function apiFetch<T = undefined>(
             correlationId:
                 typeof error?.correlationId === "string" ? error.correlationId : undefined,
             fieldErrors: error?.details?.fieldErrors,
+            details: error?.details,
         },
     );
 }

@@ -139,6 +139,41 @@
     "checkout": "Go to checkout",
     "continueShopping": "Continue shopping"
   },
+  "checkout": {
+    "metaTitle": "Checkout",
+    "title": "Checkout",
+    "description": "Review your order. You will pay with Pix on the next page.",
+    "emptyTitle": "Nothing to check out",
+    "emptyDescription": "Your cart is empty. Add a book from the catalog first.",
+    "itemsLabel": "Order items",
+    "lineQuantity": "{count} × {price}",
+    "total": "Estimated total",
+    "editCart": "Edit cart",
+    "placeOrder": "Place order",
+    "placing": "Placing order…",
+    "placed": "Order placed. Opening it…",
+    "removeUnavailable": "Remove unavailable items",
+    "signInAgain": "Sign in again"
+  },
+  "orders": {
+    "metaTitle": "Order",
+    "title": "Order details",
+    "reference": "Order {id}",
+    "placedOn": "Placed on {date}",
+    "statusLabel": "Status",
+    "itemsLabel": "Items",
+    "lineQuantity": "{count} × {price}",
+    "total": "Total",
+    "awaitingPayment": "This order is waiting for payment. Pix payment is the next step.",
+    "backToCatalog": "Back to the catalog",
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PAID": "Paid",
+      "PAYMENT_FAILED": "Payment failed",
+      "CANCELLED": "Cancelled",
+      "REFUNDED": "Refunded"
+    }
+  },
   "validation": {
     "invalid": "Check this field.",
     "emailRequired": "Enter your email address.",
@@ -161,6 +196,13 @@
     "VALIDATION_FAILED": "Some fields need your attention.",
     "ORIGIN_NOT_ALLOWED": "This request was blocked for your security. Reload the page and try again.",
     "NETWORK_ERROR": "We could not reach Shelfpix. Check your connection and try again.",
-    "UNAUTHENTICATED": "Your session has ended. Sign in again to continue."
+    "UNAUTHENTICATED": "Your session has ended. Sign in again to continue.",
+    "FORBIDDEN": "You are not allowed to do that.",
+    "NOT_FOUND": "We could not find what you were looking for.",
+    "PRODUCT_NOT_FOUND": "This book is not available.",
+    "ORDER_NOT_FOUND": "We could not find this order.",
+    "ORDER_EMPTY": "Your cart is empty. Add a book before placing an order.",
+    "ORDER_INVALID_QUANTITY": "Each book can have between 1 and 5 copies. Adjust your cart and try again.",
+    "PRODUCT_UNAVAILABLE": "Some books in your cart are no longer available. Remove them and try again."
   }
 }
