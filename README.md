@@ -386,7 +386,29 @@ and covers all endpoints, parameters, schemas, request/response examples, and HT
 
 ### cURL Example
 
-_To be added in Phase 7 with live examples._
+Authentication (Phase 3). The session lives in an `httpOnly` cookie, so keep a cookie jar between
+calls. cURL sends no `Origin` header, which the CSRF check allows for non-browser clients
+([Security](#security)).
+
+```bash
+# Create an account (201) and store the session cookie
+curl -i -c cookies.txt -X POST http://localhost:3000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Ada Lovelace","email":"ada@example.com","password":"correct horse battery"}'
+
+# Sign in (200) · current user (200) · sign out (204)
+curl -i -c cookies.txt -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ada@example.com","password":"correct horse battery"}'
+curl -i -b cookies.txt http://localhost:3000/api/v1/auth/me
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
+```
+
+Errors use one format, `{ "error": { "code", "message", "details?", "correlationId" } }`: `400`
+(`VALIDATION_FAILED` with `details.fieldErrors`, `INVALID_JSON`), `401` (`UNAUTHENTICATED`,
+`INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`), `409` (`EMAIL_TAKEN`), `413`, `415`, and `429`
+(`RATE_LIMITED` with `Retry-After`). Examples for the remaining endpoints arrive with Swagger UI in
+Phase 7.
 
 ## Testing
 
@@ -474,12 +496,20 @@ Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline)
 - Server-only secrets: `.env` locally (excluded from Git), GitHub Environment secrets injected into
   Cloud Run at deploy time; GitHub Actions reaches Google Cloud through Workload Identity
   Federation, with no stored service account keys.
-- Passwords hashed with argon2id; sessions use a random token, SHA-256 hash in the database, and
-  `httpOnly` + `SameSite=Lax` cookies.
-- `Origin` header validation on state-mutating requests; server-side authorization by resource owner
-  and role.
-- Zod validation on both front-end and back-end; order prices are always recalculated on the server.
-- Rate limiting on authentication and payment creation endpoints.
+- Passwords hashed with argon2id (12–128 characters for new accounts). Sign-in verifies against a
+  dummy hash when the email is unknown, so timing does not reveal which emails have accounts, and
+  both failures return the same `INVALID_CREDENTIALS`.
+- Sessions: 32 random bytes in an `httpOnly`, `SameSite=Lax` cookie (`Secure` outside local), only
+  the SHA-256 hash stored, 7-day TTL; expired sessions are deleted on sight and logout deletes the
+  session.
+- CSRF: state-changing requests must come from the site's own `Origin`; without `Origin`, a
+  cross-site `Sec-Fetch-Site` is rejected; clients sending neither (cURL) hold no victim cookie and
+  are allowed. Server-side authorization by resource owner and role (`requireUser`, `requireRole`).
+- Zod validation on both front-end and back-end (shared schemas in `src/schemas/`); JSON bodies are
+  capped at 16 KiB and must be `application/json`; order prices are always recalculated on the
+  server.
+- Post-sign-in `?next=` redirects only accept same-site paths (no open redirects).
+- Rate limiting on authentication (per endpoint and client IP) and payment creation endpoints.
 - Security headers (CSP, HSTS, `X-Frame-Options`…); non-root container users.
 - NGINX basic-auth gate in front of non-production deployments (never indexed by search engines).
 - Structured JSON logs with no passwords, tokens, cookies, or personal data.
@@ -488,6 +518,18 @@ Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline)
 
 _To be expanded throughout development._ Initial owner decisions are recorded in
 [`MASTERPLAN.md` §3](./MASTERPLAN.md#3-owner-decisions).
+
+Known limitations so far:
+
+- **Rate limiting is in-memory and per instance**, keyed on the first `X-Forwarded-For` address,
+  which clients can spoof; Cloud Run instances count separately.
+- **The `Origin` check compares against `NEXT_PUBLIC_SITE_URL`**: open the app on that exact origin.
+  The local basic-auth gate (`http://localhost:8080`) serves a different origin, so browser sign-in
+  through it needs `NEXT_PUBLIC_SITE_URL=http://localhost:8080`.
+- **Auth screens are English-only** at `/sign-in` and `/sign-up` until `next-intl` lands in Phase 4,
+  when they move under `/{locale}/` with translated copy.
+- **Error red is darker than Origin UI's**: `--destructive` uses red-700 because the design system's
+  `#EF4444` reaches only ~3.8:1 on white, below WCAG AA for error text (see `globals.css`).
 
 ### Why Next.js Instead of a Separate Express API
 

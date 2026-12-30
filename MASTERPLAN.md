@@ -896,11 +896,33 @@ by §6.1) and `tsx` (dev; runs the seed with the `@/*` aliases).
 
 ### Phase 3 — Authentication
 
-- [ ] `password.ts` (argon2id, done in Phase 2), `session.ts` (create, validate, revoke),
-      `requireUser` and `requireRole("ADMIN")` guards, `Origin` check.
-- [ ] Routes `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me` with rate limiting and
-      tests (400/401/409/429).
-- [ ] Sign-up and sign-in screens (RHF + Zod), post-login redirect, user menu.
+Status (2026-12-30): delivered on `feature/complete-phase-3`. Owner choices for this phase: screens
+live at `/sign-in` and `/sign-up` with copy in `src/config/auth.ts` until `next-intl` moves them
+under `[locale]` (Phase 4); the forms call the API through a small `fetch` client, and TanStack
+Query arrives with polling in Phase 4/5; passwords need 12–128 characters; requests without `Origin`
+fall back to `Sec-Fetch-Site` and are allowed when neither header is present (non-browser clients).
+The shared HTTP layer (`src/server/http/`: route wrapper, error mapping, JSON body parsing, origin
+check, auth rate limits) is in place for every later endpoint. No dependencies added. The light
+`--destructive` token was darkened to red-700 because Origin UI's `#EF4444` fails WCAG AA for error
+text (found by axe in the new e2e test).
+
+- [x] `password.ts` (argon2id, done in Phase 2), `session.ts` (create, validate, revoke),
+      `requireUser` and `requireRole("ADMIN")` guards, `Origin` check. Done: also `getCurrentUser()`
+      for Server Components (behind `Suspense`, with `connection()` for Cache Components); 403 from
+      `requireRole` is covered by integration tests until admin routes land in Phase 6.
+- [x] Routes `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me` with rate limiting and
+      tests (400/401/409/429). Done: route tests against real PostgreSQL also cover 403 (origin),
+      413, 415, and 500; login checks against a dummy hash when the email is unknown, so timing does
+      not reveal which emails exist.
+- [x] Sign-up and sign-in screens (RHF + Zod), post-login redirect, user menu. Done: `?next=` is
+      limited to same-site paths; header with account menu streams behind `Suspense` and falls back
+      to signed-out if the database is unreachable; Playwright `tests/e2e/auth.spec.ts` (sign-up →
+      sign-out → sign-in, redirect, errors, axe, 320 px) on desktop and mobile.
+- **Verified 2026-12-30:** `test:cov` in Docker (60 files, 100% lines/branches/functions/
+  statements); `format:check`, `lint`, `typecheck` on the host (Node 26.13.1); Playwright desktop
+  - mobile (36 passed); `docker build --target app` answers `/health` 200; cURL against the Compose
+    dev server for 201/409/200/401/403/204. Keyboard use is covered by the e2e focus tests; a manual
+    keyboard pass is still open for the owner.
 - **Exit criterion:** sign-up, sign-in, and sign-out work in the UI; protected routes return
   401/403.
 

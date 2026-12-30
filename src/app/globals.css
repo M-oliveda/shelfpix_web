@@ -45,7 +45,10 @@
     --muted-foreground: var(--brand-600);
     --accent: var(--brand-100);
     --accent-foreground: var(--brand-950);
-    --destructive: var(--error);
+    /* Shelfpix deviation from Origin UI: `--error` (#EF4444) is ~3.8:1 on white, below the 4.5:1
+       WCAG AA needs for error text, and lower still on its own 10% tint. Red-700 (#B91C1C) keeps
+       ≥ 5.5:1 on both. `--error` itself is unchanged; fix upstream, then drop this override. */
+    --destructive: 0 74% 42%;
     --border: var(--brand-100);
     --input: var(--brand-100);
     --ring: var(--brand-300);
