@@ -853,7 +853,8 @@ with them, and 200 on `/health`. Nothing is committed yet.
       and push both branches (owner action B3). Steps 3–19 on `feature/tooling`, merged into
       `develop` with `--no-ff`.
 - [ ] Commits 1–19 (files ready in the working tree).
-- [ ] Protect `main` and `develop` (PR required, `CI passed` status check).
+- [x] Protect `main` and `develop` (PR required, `CI passed` status check). Done: repository
+      rulesets "Protect main", "Protect develop", and "Protect release tags" (`v*`).
 - [ ] Green `ci.yml` on GitHub.
 - **Exit criterion:** clean clone → `docker compose up --build` starts app + DB; `/health` returns
   200; hooks run on commit; CI is green.
