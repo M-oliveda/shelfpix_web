@@ -20,6 +20,24 @@ export const ORDER_STATUSES = [
 
 export type OrderStatusValue = (typeof ORDER_STATUSES)[number];
 
+/** Payment statuses (MASTERPLAN §6.4); defined here so order payloads can type them too. */
+export const PAYMENT_STATUSES = [
+    "PENDING",
+    "APPROVED",
+    "DECLINED",
+    "FAILED",
+    "CANCELLED",
+    "EXPIRED",
+    "REFUNDED",
+] as const;
+
+export type PaymentStatusValue = (typeof PAYMENT_STATUSES)[number];
+
+/** What caused a payment event: our gateway calls, the sandbox panel, a webhook or an admin. */
+export const PAYMENT_EVENT_SOURCES = ["GATEWAY", "SIMULATION", "WEBHOOK", "ADMIN"] as const;
+
+export type PaymentEventSourceValue = (typeof PAYMENT_EVENT_SOURCES)[number];
+
 /**
  * Body of `POST /api/v1/orders`. Only the shape is checked here: an empty list or a quantity out
  * of range is a business-rule failure (422) decided by the order service. Prices are never
@@ -75,15 +93,15 @@ export const orderItemSchema = z.object({
 
 export const paymentEventSchema = z.object({
     id: z.uuid(),
-    fromStatus: z.string().nullable(),
-    toStatus: z.string(),
-    source: z.string(),
+    fromStatus: z.enum(PAYMENT_STATUSES).nullable(),
+    toStatus: z.enum(PAYMENT_STATUSES),
+    source: z.enum(PAYMENT_EVENT_SOURCES),
     createdAt: z.iso.datetime(),
 });
 
 export const orderPaymentSchema = z.object({
     id: z.uuid(),
-    status: z.string(),
+    status: z.enum(PAYMENT_STATUSES),
     method: z.string(),
     amountCents: z.number().int().positive(),
     pixCode: z.string().nullable(),

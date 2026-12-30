@@ -1,5 +1,11 @@
 // @vitest-environment node
-import { createOrderSchema, ORDER_MAX_LINES, orderIdSchema, orderListQuerySchema } from "./order";
+import {
+    createOrderSchema,
+    ORDER_MAX_LINES,
+    orderIdSchema,
+    orderListQuerySchema,
+    paymentEventSchema,
+} from "./order";
 
 const PRODUCT_ID = "6f1c2b8e-1d2c-4a8b-9c3d-2e4f5a6b7c8d";
 
@@ -70,5 +76,27 @@ describe("orderIdSchema", () => {
     it("accepts a UUID only", () => {
         expect(orderIdSchema.safeParse(PRODUCT_ID).success).toBe(true);
         expect(orderIdSchema.safeParse("123").success).toBe(false);
+    });
+});
+
+describe("paymentEventSchema", () => {
+    const event = {
+        id: PRODUCT_ID,
+        fromStatus: "PENDING",
+        toStatus: "APPROVED",
+        source: "SIMULATION",
+        createdAt: "2026-12-30T15:04:00.000Z",
+    };
+
+    it("accepts a known status change and a creation event", () => {
+        expect(paymentEventSchema.safeParse(event).success).toBe(true);
+        expect(paymentEventSchema.safeParse({ ...event, fromStatus: null }).success).toBe(true);
+    });
+
+    it.each([
+        ["status", { toStatus: "PAID" }],
+        ["source", { source: "BROWSER" }],
+    ])("rejects an unknown %s", (_label, override) => {
+        expect(paymentEventSchema.safeParse({ ...event, ...override }).success).toBe(false);
     });
 });
