@@ -811,7 +811,7 @@ Status: `[x]` done and verified · `[ ]` open.
       secondary UI locale (§6.2, §6.7, §7).
 - [x] Record D12 (Next.js route handlers instead of Express, §6.9), D13 (AGPL-3.0 license), and D14
       (`gcloud` setup script, no infrastructure-as-code tooling).
-- [ ] Review and approval of these documents by the owner.
+- [x] Review and approval of these documents by the owner.
 
 ### Phase 1 — Repository, Tooling, and Docker
 
@@ -821,11 +821,15 @@ step lists its files and the proposed commit message (§8.1). `package.json` and
 are introduced in step 2 with every Phase 1 dependency; later steps add only their configuration,
 scripts, and source files. Every commit waits for the owner's explicit confirmation (AGENTS.md §7).
 
-Working-tree status (2026-12-29): the files for all 19 steps exist and were verified together:
-`npm run lint` and `npm run typecheck` (host, Node 26), `npm run test:cov` (Docker, 100% coverage),
-`npm run test:e2e` on desktop and mobile Chromium (18 passed, axe included), the `app` image
-answering `/health` with 200, and the Compose `gate` profile returning 401 without credentials, 200
-with them, and 200 on `/health`. Nothing is committed yet.
+Status (2026-12-30): all 19 steps are committed and pushed to `M-oliveda/shelfpix_web` (public). The
+history departs from the table in three places: the hooks (step 6) and the CI, deploy, and
+`gcp-setup.sh` commits landed before the scaffold; steps 16–18 are a single commit (`96f432c`); and
+the steps were committed straight to `develop` rather than through a `feature/tooling` merge. `main`
+holds only the initial docs and license commits. Exit-criterion check from a fresh clone of
+`develop` (Docker): `docker compose up --build -d` started `web` and `db`; `/health`, `/ready`, and
+`/` returned 200; `npm run test:cov` passed 184 tests in 25 files with 100% coverage. On the host
+(Node 26.13.1), `format:check`, `lint`, and `typecheck` passed. `ci.yml` is green on `develop`
+(including the `app`/`gate` image builds and Playwright).
 
 | #   | Commit message                                                          | Files                                                                                                                                                                                                                         |
 | --- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -849,13 +853,13 @@ with them, and 200 on `/health`. Nothing is committed yet.
 | 18  | `build: :whale: add postgres service to docker compose`                 | `docker-compose.yaml` (`db`: PostgreSQL 18, volume, healthcheck), `.env.example` (`DATABASE_URL`)                                                                                                                             |
 | 19  | `ci: :construction_worker: add ci workflow`                             | `.github/workflows/ci.yml`                                                                                                                                                                                                    |
 
-- [ ] Steps 1–2 on `main`; create `develop`; create the public repository `M-oliveda/shelfpix_web`
-      and push both branches (owner action B3). Steps 3–19 on `feature/tooling`, merged into
-      `develop` with `--no-ff`.
-- [ ] Commits 1–19 (files ready in the working tree).
+- [x] Create the public repository `M-oliveda/shelfpix_web` with `main` and `develop`, and push both
+      branches (owner action B3). Done: steps landed directly on `develop` with no `feature/tooling`
+      merge (see the status note above).
+- [x] Commits 1–19. Done: steps 16–18 are combined into `96f432c`, and the order differs.
 - [x] Protect `main` and `develop` (PR required, `CI passed` status check). Done: repository
       rulesets "Protect main", "Protect develop", and "Protect release tags" (`v*`).
-- [ ] Green `ci.yml` on GitHub.
+- [x] Green `ci.yml` on GitHub (run 52797227778 on `develop`, 2026-12-30).
 - **Exit criterion:** clean clone → `docker compose up --build` starts app + DB; `/health` returns
   200; hooks run on commit; CI is green.
 

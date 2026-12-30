@@ -162,7 +162,8 @@ _Full updated directory tree: to be filled in Phase 10._
 
 ### With Docker (Recommended)
 
-_Final commands to be confirmed in Phase 1._
+_Clone, `cp .env.example .env`, and `docker compose up --build -d` are confirmed (Phase 1). The
+Prisma migration and seed commands work once the data layer lands (Phase 2)._
 
 ```bash
 git clone https://github.com/M-oliveda/shelfpix_web.git
@@ -177,7 +178,8 @@ Open `http://localhost:3000`. Quick health check: `curl -i http://localhost:3000
 
 ### Without Docker
 
-_To be confirmed in Phase 1._
+_`nvm use`, `npm ci`, and `npm run dev` are confirmed (Phase 1). The Prisma commands work once the
+data layer lands (Phase 2)._
 
 ```bash
 nvm use
