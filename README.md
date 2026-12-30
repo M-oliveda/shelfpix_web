@@ -311,15 +311,20 @@ _Cost: to be updated (no charges incurred so far)._
 
 1. The customer checks out the cart; the UI sends `POST /api/v1/orders`. The server **recalculates
    all prices** from the database and creates a `PENDING_PAYMENT` order.
-2. The UI calls `POST /api/v1/orders/{id}/payments` with an **`Idempotency-Key`** header. The
-   back-end calls `POST /payments` on the gateway (amount, `BRL`, order reference, `pix` method),
-   persists the `PENDING` payment, and returns the Pix code.
-3. The order page displays the Pix code and polls `GET /api/v1/payments/{id}` every few seconds
-   until a terminal status is reached.
+2. On the order page the customer chooses **Pay with Pix**: the UI calls
+   `POST /api/v1/orders/{id}/payments` with a fresh **`Idempotency-Key`** (a UUID per click; a
+   request that never got an answer is retried once with the same key). The back-end calls
+   `POST /payments` on the gateway (amount, `BRL`, order reference, `pix` method), persists the
+   `PENDING` payment, and returns the Pix code.
+3. The order page shows the Pix code with a **copy button** and polls `GET /api/v1/payments/{id}`
+   every 3 seconds (paused while the tab is hidden) until a final status. Each change is announced
+   in a `role="status"` region, and an **event timeline** lists every attempt's status changes.
 4. In the **Sandbox** panel, the customer approves, declines, expires, or cancels the payment. The
    back-end validates the transition through the state machine, triggers the matching gateway action
    (`/payments/{id}/approve`, `/decline`…), and updates the payment, order, and audit log **in a
-   single transaction**.
+   single transaction**. A declined, failed, or expired payment offers **Try again** with a new Pix
+   code; a paid order shows a **demo download** link per book (every link serves the same sample
+   PDF, `public/demo/shelfpix-sample.pdf`, since real file delivery is out of scope).
 5. An administrator can refund approved payments.
 
 ```mermaid
@@ -423,13 +428,33 @@ curl -s -b cookies.txt "http://localhost:3000/api/v1/orders?status=PENDING_PAYME
 curl -s -b cookies.txt http://localhost:3000/api/v1/orders/<order id>
 ```
 
+Pix payments (Phase 5). Only the order's owner starts or simulates a payment; refunds are for
+admins. Repeating a request with the same `Idempotency-Key` returns the same payment (`200`).
+
+```bash
+# Start a Pix payment for an order (201; 200 when the key is repeated)
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/orders/<order id>/payments \
+  -H "Idempotency-Key: $(uuidgen)"
+
+# Current status, from our database (200) · sandbox outcome: approve | decline | expire | cancel
+curl -s -b cookies.txt http://localhost:3000/api/v1/payments/<payment id>
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/payments/<payment id>/simulate \
+  -H "Content-Type: application/json" -d '{"outcome":"approve"}'
+
+# Refund an approved payment (admin session only)
+curl -i -b admin-cookies.txt -X POST http://localhost:3000/api/v1/payments/<payment id>/refund
+```
+
 Errors use one format, `{ "error": { "code", "message", "details?", "correlationId" } }`: `400`
-(`VALIDATION_FAILED` with `details.fieldErrors`, `INVALID_JSON`), `401` (`UNAUTHENTICATED`,
-`INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`, `FORBIDDEN` for another customer's order),
-`404` (`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`), `409` (`EMAIL_TAKEN`), `413`, `415`, `422`
-(`ORDER_EMPTY`, `ORDER_INVALID_QUANTITY`, `PRODUCT_UNAVAILABLE` with `details.productIds`), and
-`429` (`RATE_LIMITED` with `Retry-After`). Examples for the remaining endpoints arrive with Swagger
-UI in Phase 7.
+(`VALIDATION_FAILED` with `details.fieldErrors`, `INVALID_JSON`, a missing or malformed
+`Idempotency-Key`), `401` (`UNAUTHENTICATED`, `INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`,
+`FORBIDDEN` for another customer's order or payment), `404` (`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`,
+`PAYMENT_NOT_FOUND`, `SIMULATION_DISABLED`), `409` (`EMAIL_TAKEN`, `ORDER_ALREADY_PAID`,
+`ORDER_NOT_PAYABLE`, `PAYMENT_IN_PROGRESS`, `PAYMENT_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`,
+`PAYMENT_INVALID_TRANSITION` with `details.from`/`details.to`), `413`, `415`, `422` (`ORDER_EMPTY`,
+`ORDER_INVALID_QUANTITY`, `PRODUCT_UNAVAILABLE` with `details.productIds`), `429` (`RATE_LIMITED`
+with `Retry-After`), `502` (`GATEWAY_ERROR`), and `503` (`GATEWAY_UNAVAILABLE`,
+`GATEWAY_NOT_CONFIGURED`). Swagger UI with examples for every endpoint arrives in Phase 7.
 
 ## Testing
 
@@ -451,7 +476,11 @@ Every table is emptied before each test, and the files run one at a time. As a s
 refuses any database whose name does not end in `_test`.
 
 **End-to-end tests** browse the seeded catalog, so run `npm run db:seed` on the database in
-`DATABASE_URL` first (CI does this after `db:deploy`).
+`DATABASE_URL` first (CI does this after `db:deploy`). Playwright starts the app with
+`PAYMENT_GATEWAY=fake`, so the payment flows (paid, declined then retried, expired, cancelled, and a
+change picked up by polling) never reach the real gateway. On Firefox the payment spec skips its axe
+scans, because Playwright's Firefox build crashes the page when axe scans the payment panel;
+Chromium and WebKit still scan every payment screen (`tests/e2e/browser-notes.ts`).
 
 ## Scripts
 
