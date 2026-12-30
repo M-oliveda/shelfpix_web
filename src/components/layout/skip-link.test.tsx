@@ -1,14 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { site } from "@/config/site";
+import { renderWithIntl, translator } from "@/test/intl";
 
 import { SkipLink } from "./skip-link";
 
 describe("SkipLink", () => {
     it("is the first element reached with Tab and targets the main landmark", async () => {
         const user = userEvent.setup();
-        render(
+        renderWithIntl(
             <>
                 <SkipLink />
                 <a href="#catalog">Catalog</a>
@@ -17,7 +17,7 @@ describe("SkipLink", () => {
 
         await user.tab();
 
-        const link = screen.getByRole("link", { name: site.skipLink });
+        const link = screen.getByRole("link", { name: translator("common")("skipLink") });
         expect(link).toHaveFocus();
         expect(link).toHaveAttribute("href", "#main");
         // Hidden until focused; the focus-visible utilities reveal it.

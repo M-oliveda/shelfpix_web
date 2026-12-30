@@ -8,6 +8,7 @@ test.describe("smoke", () => {
         const response = await page.goto("/");
 
         expect(response?.status()).toBe(200);
+        await expect(page).toHaveURL(/\/en$/);
         await expect(page.getByRole("main")).toBeVisible();
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shelfpix");
     });
@@ -30,7 +31,7 @@ test.describe("smoke", () => {
     });
 
     test("security headers are set", async ({ request }) => {
-        for (const path of ["/", "/health"]) {
+        for (const path of ["/en", "/health"]) {
             const headers = (await request.get(path)).headers();
             const csp = headers["content-security-policy"] ?? "";
 
@@ -46,6 +47,28 @@ test.describe("smoke", () => {
         }
     });
 
+    test("/ follows the browser language to the matching locale", async ({ browser }) => {
+        const context = await browser.newContext({ locale: "pt-BR" });
+        const page = await context.newPage();
+
+        await page.goto("/");
+
+        await expect(page).toHaveURL(/\/pt-BR$/);
+        await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+        await context.close();
+    });
+
+    test("the locale switcher keeps the page and remembers the choice", async ({ page }) => {
+        await page.goto("/en/sign-in");
+
+        await page.getByRole("link", { name: /Português/ }).click();
+
+        await expect(page).toHaveURL(/\/pt-BR\/sign-in$/);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Entrar");
+        await page.goto("/");
+        await expect(page).toHaveURL(/\/pt-BR$/);
+    });
+
     test("an unknown URL gets an accessible 404 page with a way home", async ({ page }) => {
         const response = await page.goto("/this-page-does-not-exist");
 
@@ -54,13 +77,16 @@ test.describe("smoke", () => {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(
             "We could not find that page",
         );
-        await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+        await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute(
+            "content",
+            /noindex/,
+        );
 
         const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
         expect(results.violations.map(({ id }) => id)).toEqual([]);
 
         await page.getByRole("link", { name: "Back to the home page" }).click();
-        await expect(page).toHaveURL(/\/$/);
+        await expect(page).toHaveURL(/\/en$/);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shelfpix");
     });
 });

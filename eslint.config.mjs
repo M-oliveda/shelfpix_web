@@ -39,6 +39,12 @@ const eslintConfig = defineConfig([
             eqeqeq: ["error", "always"],
         },
     },
+    {
+        // Tests render components in isolation and navigate nowhere. Since the `[locale]/[...rest]`
+        // catch-all, the rule flags any `<a href="/x">` fixture (e.g. Origin UI's badge test).
+        files: ["**/*.test.{ts,tsx}"],
+        rules: { "@next/next/no-html-link-for-pages": "off" },
+    },
     // Must be last — disables ESLint rules that would conflict with Prettier
     prettierConfig,
 ]);

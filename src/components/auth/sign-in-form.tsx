@@ -1,13 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
-import { authCopy } from "@/config/auth";
+import { useRouter } from "@/i18n/navigation";
+import { useApiErrorMessage, useValidationMessage } from "@/i18n/use-error-messages";
 import { apiFetch } from "@/lib/api-client";
 import { type LoginData, type LoginInput, loginSchema, type UserResponse } from "@/schemas/auth";
 
@@ -20,10 +21,11 @@ export type SignInFormProps = {
     next: string;
 };
 
-const copy = authCopy.signIn;
-
 /** Email and password sign-in, validated with the same schema as `POST /api/v1/auth/login`. */
 export function SignInForm({ next }: SignInFormProps): ReactNode {
+    const t = useTranslations("auth.signIn");
+    const apiErrorMessage = useApiErrorMessage();
+    const validationMessage = useValidationMessage();
     const router = useRouter();
     const [formError, setFormError] = useState<FormErrorState | null>(null);
     const {
@@ -58,25 +60,25 @@ export function SignInForm({ next }: SignInFormProps): ReactNode {
             <FieldGroup>
                 {formError && (
                     <FormAlert
-                        message={formError.message}
+                        message={apiErrorMessage(formError.code)}
                         correlationId={formError.correlationId}
                     />
                 )}
                 <TextField
                     id="sign-in-email"
-                    label={copy.email}
+                    label={t("email")}
                     type="email"
                     autoComplete="email"
                     inputMode="email"
-                    error={errors.email?.message}
+                    error={validationMessage(errors.email?.message)}
                     {...register("email")}
                 />
                 <TextField
                     id="sign-in-password"
-                    label={copy.password}
+                    label={t("password")}
                     type="password"
                     autoComplete="current-password"
-                    error={errors.password?.message}
+                    error={validationMessage(errors.password?.message)}
                     {...register("password")}
                 />
                 <Button
@@ -85,7 +87,7 @@ export function SignInForm({ next }: SignInFormProps): ReactNode {
                     disabled={isSubmitting}
                     className="min-h-11 w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid"
                 >
-                    {isSubmitting ? copy.submitting : copy.submit}
+                    {isSubmitting ? t("submitting") : t("submit")}
                 </Button>
             </FieldGroup>
         </form>

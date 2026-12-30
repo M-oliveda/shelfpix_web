@@ -24,7 +24,7 @@ const formAlert = (page: Page) => form(page).getByRole("alert");
 const account = (page: Page) => page.getByRole("navigation", { name: "Account" });
 
 async function signUp(page: Page, email: string): Promise<void> {
-    await page.goto("/sign-up");
+    await page.goto("/en/sign-up");
     await field(page, "Name").fill("E2E Reader");
     await field(page, "Email").fill(email);
     await field(page, "Password").fill(PASSWORD);
@@ -38,7 +38,7 @@ test.describe("authentication", () => {
         const email = uniqueEmail();
 
         await signUp(page, email);
-        await expect(page).toHaveURL("/");
+        await expect(page).toHaveURL("/en");
         await expect(account(page).getByRole("button", { name: "Sign out" })).toBeVisible();
 
         const me = await page.request.get("/api/v1/auth/me");
@@ -64,19 +64,19 @@ test.describe("authentication", () => {
         await account(page).getByRole("button", { name: "Sign out" }).click();
         await expect(account(page).getByRole("link", { name: "Sign in" })).toBeVisible();
 
-        await page.goto("/sign-in?next=%2F%3Ffrom%3De2e");
+        await page.goto("/en/sign-in?next=%2F%3Ffrom%3De2e");
         await field(page, "Email").fill(email);
         await field(page, "Password").fill(PASSWORD);
         await form(page).getByRole("button", { name: "Sign in" }).click();
-        await expect(page).toHaveURL("/?from=e2e");
+        await expect(page).toHaveURL("/en?from=e2e");
 
         // Already signed in: the sign-in page forwards straight on, ignoring an off-site target.
-        await page.goto("/sign-in?next=%2F%2Fevil.example");
-        await expect(page).toHaveURL("/");
+        await page.goto("/en/sign-in?next=%2F%2Fevil.example");
+        await expect(page).toHaveURL("/en");
     });
 
     test("wrong credentials are announced and the form stays usable", async ({ page }) => {
-        await page.goto("/sign-in");
+        await page.goto("/en/sign-in");
         await field(page, "Email").fill(uniqueEmail());
         await field(page, "Password").fill("not the password");
         await form(page).getByRole("button", { name: "Sign in" }).click();
@@ -87,7 +87,7 @@ test.describe("authentication", () => {
     });
 
     test("an empty form focuses the first invalid field", async ({ page }) => {
-        await page.goto("/sign-up");
+        await page.goto("/en/sign-up");
         await form(page).getByRole("button", { name: "Create account" }).click();
 
         const name = field(page, "Name");
@@ -102,7 +102,7 @@ test.describe("authentication", () => {
     test("a taken email is explained", async ({ page, browser }) => {
         const email = uniqueEmail();
         await signUp(page, email);
-        await expect(page).toHaveURL("/");
+        await expect(page).toHaveURL("/en");
 
         const visitor = await browser.newPage();
         await signUp(visitor, email);
@@ -110,7 +110,7 @@ test.describe("authentication", () => {
         await visitor.close();
     });
 
-    for (const path of ["/sign-in", "/sign-up"]) {
+    for (const path of ["/en/sign-in", "/en/sign-up"]) {
         test(`${path} has one h1 and no axe violations`, async ({ page }) => {
             await page.goto(path);
 

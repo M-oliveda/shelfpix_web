@@ -1,11 +1,9 @@
 import type { ReactNode } from "react";
 
-import type { StatusPageContent } from "@/config/site";
-
 import { Container } from "./container";
 
 export type StatusPageProps = {
-    content: Pick<StatusPageContent, "eyebrow" | "title" | "description">;
+    content: { eyebrow: string; title: string; description: string };
     /** Calls to action under the description. */
     actions: ReactNode;
     /** Optional small print under the actions (e.g. an error reference). */

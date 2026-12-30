@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Container } from "@/components/layout/container";
 import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "@/i18n/navigation";
 import { DEFAULT_REDIRECT_PATH } from "@/lib/safe-redirect";
 
 export type AuthPageShellProps = {

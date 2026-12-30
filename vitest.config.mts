@@ -21,6 +21,13 @@ export default defineConfig({
         globals: true,
         setupFiles: ["./vitest.setup.ts"],
         restoreMocks: true,
+        server: {
+            deps: {
+                // next-intl imports `next/navigation` without an extension, which Node's ESM
+                // resolver rejects; inlining lets Vite resolve it (next-intl testing docs).
+                inline: ["next-intl"],
+            },
+        },
         // Inline projects inherit everything above (Vitest 5 `extends: true` default); arrays such
         // as setupFiles are appended, so `include` is set per project, never at the root.
         projects: [
@@ -52,8 +59,12 @@ export default defineConfig({
             include: ["src/**/*.{ts,tsx}"],
             exclude: [
                 "src/**/*.test.{ts,tsx}",
-                // Root layout is Next.js boilerplate (<html>/<body> shell); covered by e2e, not unit-testable in jsdom.
-                "src/app/layout.tsx",
+                // Root layouts are Next.js boilerplate (<html>/<body> shell); covered by e2e, not unit-testable in jsdom.
+                "src/app/[[]locale]/layout.tsx",
+                "src/app/global-not-found.tsx",
+                // next-intl wiring that only runs inside Next.js (root params, proxy); covered by e2e.
+                "src/i18n/request.ts",
+                "src/proxy.ts",
                 // Boot hook only called by the Next.js server runtime; the validation it triggers is tested in env.test.ts.
                 "src/instrumentation.ts",
                 "src/instrumentation.node.ts",

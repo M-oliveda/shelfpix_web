@@ -10,6 +10,10 @@ describe("safeRedirectPath", () => {
         ["/a/../b", "/b"],
         // An encoded newline stays a harmless, still-encoded path.
         ["/%0a", "/%0a"],
+        // Locale prefixes are dropped; the locale-aware router adds the active one back.
+        ["/en", "/"],
+        ["/pt-BR/orders?status=PAID", "/orders?status=PAID"],
+        ["/english-books", "/english-books"],
     ])("keeps the same-site path %s", (value, expected) => {
         expect(safeRedirectPath(value)).toBe(expected);
     });

@@ -24,6 +24,8 @@ services:
     volumes:
       - ./src:/app/src
       - ./public:/app/public
+      # UI copy (next-intl); hot-reloads like the source.
+      - ./messages:/app/messages
       # Read-write so `prisma migrate dev` inside the container writes migrations to the host.
       - ./prisma:/app/prisma
       - ./prisma.config.ts:/app/prisma.config.ts:ro
