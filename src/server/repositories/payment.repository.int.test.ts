@@ -12,6 +12,7 @@ import {
     createPaymentEvent,
     findPaymentById,
     findPaymentByIdempotencyKey,
+    findPendingPaymentForOrder,
     listTransactions,
     transitionPaymentStatus,
 } from "./payment.repository";
@@ -94,6 +95,7 @@ describe("findPaymentById / attachGatewayCharge", () => {
             providerPaymentId: "jsf_1",
             pixCode: "000201...",
             status: "PENDING",
+            order: { status: "PENDING_PAYMENT" },
             events: [
                 {
                     fromStatus: null,
@@ -106,6 +108,21 @@ describe("findPaymentById / attachGatewayCharge", () => {
         await expect(
             findPaymentById(getDb(), "00000000-0000-7000-8000-000000000000"),
         ).resolves.toBeNull();
+    });
+});
+
+describe("findPendingPaymentForOrder", () => {
+    it("finds the order's open payment and ignores settled ones", async () => {
+        const { order } = await pendingOrder();
+        await insertPayment(order, { status: "DECLINED" });
+
+        await expect(findPendingPaymentForOrder(getDb(), order.id)).resolves.toBeNull();
+
+        const pending = await insertPayment(order);
+        await expect(findPendingPaymentForOrder(getDb(), order.id)).resolves.toMatchObject({
+            id: pending.id,
+            status: "PENDING",
+        });
     });
 });
 

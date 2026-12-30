@@ -1,7 +1,7 @@
 import { hashPassword } from "@/server/auth/password";
 import { validateSessionToken } from "@/server/auth/session";
 import { getDb } from "@/server/db";
-import { resetAuthRateLimits } from "@/server/http/rate-limit";
+import { resetRateLimits } from "@/server/http/rate-limit";
 import { captureLogs } from "@/test/capture-logs";
 import { createUser } from "@/test/factories";
 import { apiRequest, sessionCookieFrom } from "@/test/http";
@@ -33,7 +33,7 @@ beforeAll(async () => {
     passwordHash = await hashPassword(PASSWORD);
 });
 
-beforeEach(() => resetAuthRateLimits());
+beforeEach(() => resetRateLimits());
 
 describe("POST /api/v1/auth/login", () => {
     it("returns 200 with the user and a fresh session cookie", async () => {

@@ -2,7 +2,10 @@
 import {
     ConflictError,
     ForbiddenError,
+    GatewayError,
+    GatewayUnavailableError,
     InvalidCredentialsError,
+    InvalidTransitionError,
     MalformedJsonError,
     NotFoundError,
     PayloadTooLargeError,
@@ -41,6 +44,9 @@ describe("statusForError", () => {
         [new UnsupportedMediaTypeError(), 415],
         [new UnprocessableError("ORDER_EMPTY", "Empty."), 422],
         [new RateLimitError(5), 429],
+        [new InvalidTransitionError("APPROVED", "DECLINED"), 409],
+        [new GatewayError(), 502],
+        [new GatewayUnavailableError(), 503],
         [new Error("boom"), 500],
         ["not an error", 500],
     ])("maps %o to %i", (error, status) => {
@@ -110,6 +116,20 @@ describe("withRoute", () => {
         expect((await response.json()).error).toMatchObject({
             code: "PRODUCT_UNAVAILABLE",
             details: { productIds: ["p1"] },
+        });
+    });
+
+    it("returns both statuses of an invalid payment transition", async () => {
+        const response = await failingRoute(new InvalidTransitionError("APPROVED", "DECLINED"))(
+            request(),
+            {},
+        );
+
+        expect(response.status).toBe(409);
+        expect((await response.json()).error).toMatchObject({
+            code: "PAYMENT_INVALID_TRANSITION",
+            message: "Payment cannot transition from APPROVED to DECLINED.",
+            details: { from: "APPROVED", to: "DECLINED" },
         });
     });
 

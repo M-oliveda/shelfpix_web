@@ -6,18 +6,41 @@ export type AppEnv = (typeof APP_ENVS)[number];
 
 const LOG_LEVELS = ["error", "warn", "info", "http", "verbose", "debug", "silly"] as const;
 
+/** Payment gateway implementations `getPaymentGateway()` can select (MASTERPLAN Appendix A). */
+export const PAYMENT_GATEWAYS = ["juntos-se-faz", "fake"] as const;
+export type PaymentGatewayName = (typeof PAYMENT_GATEWAYS)[number];
+
+/** `"true"`/`"false"` from the environment; `z.coerce.boolean()` would read `"false"` as true. */
+const booleanFlag = z.enum(["true", "false"]).transform((value) => value === "true");
+
 /** Server-side environment schema (MASTERPLAN Appendix A). */
-export const envSchema = z.object({
-    APP_ENV: z.enum(APP_ENVS),
-    NEXT_PUBLIC_SITE_URL: z.url(),
-    PORT: z.coerce.number().int().positive().default(3000),
-    LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
-    /** PostgreSQL connection string (secret). Compose points it at `db`; hosted envs use Neon. */
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    SESSION_TTL_DAYS: z.coerce.number().int().positive().max(90).default(7),
-    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-    AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
-});
+export const envSchema = z
+    .object({
+        APP_ENV: z.enum(APP_ENVS),
+        NEXT_PUBLIC_SITE_URL: z.url(),
+        PORT: z.coerce.number().int().positive().default(3000),
+        LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+        /** PostgreSQL connection string (secret). Compose points it at `db`; hosted envs use Neon. */
+        DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+        SESSION_TTL_DAYS: z.coerce.number().int().positive().max(90).default(7),
+        AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+        AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(600_000),
+        PAYMENT_GATEWAY: z.enum(PAYMENT_GATEWAYS).default("juntos-se-faz"),
+        JSF_API_BASE_URL: z
+            .url({ protocol: /^https?$/ })
+            .default("https://www.juntosefaz.com.br/gateway/api/v1"),
+        /**
+         * Gateway Bearer token (secret), null when unset. Optional on purpose: without it the app
+         * still boots and payment routes answer 503 `GATEWAY_NOT_CONFIGURED` (MASTERPLAN §7).
+         */
+        JSF_API_TOKEN: z.string().min(1).nullable().default(null),
+        JSF_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(8000),
+        PAYMENTS_SIMULATION_ENABLED: booleanFlag.default(true),
+    })
+    .refine((env) => !(env.APP_ENV === "production" && env.PAYMENT_GATEWAY === "fake"), {
+        path: ["PAYMENT_GATEWAY"],
+        message: "The fake gateway is not allowed in production.",
+    });
 
 export type Env = z.infer<typeof envSchema>;
 

@@ -4,6 +4,9 @@ import {
     ConflictError,
     DomainError,
     ForbiddenError,
+    GatewayError,
+    GatewayUnavailableError,
+    InvalidTransitionError,
     MalformedJsonError,
     NotFoundError,
     PayloadTooLargeError,
@@ -39,6 +42,8 @@ const STATUS_BY_ERROR: ReadonlyArray<readonly [ErrorClass, number]> = [
     [UnsupportedMediaTypeError, 415],
     [UnprocessableError, 422],
     [RateLimitError, 429],
+    [GatewayError, 502],
+    [GatewayUnavailableError, 503],
 ];
 
 /** HTTP status for a domain error; 500 for anything unmapped. */
@@ -76,7 +81,7 @@ export function errorResponse(error: unknown, correlationId: string, logger: Log
 
     if (error instanceof ValidationError) {
         details = { fieldErrors: error.fieldErrors };
-    } else if (error instanceof UnprocessableError) {
+    } else if (error instanceof UnprocessableError || error instanceof InvalidTransitionError) {
         details = error.details;
     } else if (error instanceof RateLimitError) {
         headers.set("Retry-After", String(error.retryAfterSeconds));

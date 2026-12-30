@@ -127,7 +127,21 @@ Full layout in MASTERPLAN §6.2. Non-negotiable rules:
 
 ## 6. Code Conventions
 
-- Strict TypeScript, no `any` (use `unknown`), no unjustified `!`.
+- Strict TypeScript, no unjustified `!`.
+- **Never use `any`**: no `any` annotations, `as any`, or `any[]`. Type unknown input as `unknown`
+  and narrow it (Zod, type guards); use generics instead of loosening a signature.
+- **Never use `undefined`** as a value or in a type you write: no `undefined` literal, no
+  `| undefined`, no `return undefined`, no passing `undefined` to fill a positional argument.
+  - Intentional absence is `null` (`T | null`), initialised explicitly
+    (`let cache: T | null = null`) and checked with `=== null`.
+  - Optional inputs are optional properties (`name?: T`) or an options object, never positional
+    placeholders: `new GatewayError({ upstreamStatus: 422 })`, not
+    `new GatewayError(undefined, 422)`.
+  - Values that arrive possibly undefined (optional properties, `Map.get`, indexed access under
+    `noUncheckedIndexedAccess`) are narrowed with `??`, `?.`, truthiness or `in`, and converted to
+    `null` at the boundary when stored or returned (`rows[0] ?? null`).
+  - Only exception: a third-party contract that requires it (a library type or callback signature),
+    with an inline comment explaining why.
 - Naming: interfaces prefixed with `I` (`IPaymentGateway`), component props suffixed with `Props`,
   errors suffixed with `Error`, shared constants in `UPPER_SNAKE_CASE`, booleans `is/has/can`,
   functions starting with a verb.

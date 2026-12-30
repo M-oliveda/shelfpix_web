@@ -10,6 +10,7 @@ import {
     createOrder,
     findOrderById,
     listOrdersByUser,
+    lockOrderForUpdate,
     updateOrderStatus,
 } from "./order.repository";
 import { createPaymentEvent } from "./payment.repository";
@@ -148,5 +149,55 @@ describe("updateOrderStatus", () => {
             id: order.id,
             status: "PAID",
         });
+    });
+});
+
+describe("lockOrderForUpdate", () => {
+    it("returns the order's payment columns inside a transaction", async () => {
+        const user = await createUser();
+        const order = await insertOrder(user.id, [await createProduct({ priceCents: 3100 })]);
+
+        const locked = await getDb().$transaction((tx) => lockOrderForUpdate(tx, order.id));
+
+        expect(locked).toEqual({
+            id: order.id,
+            userId: user.id,
+            status: "PENDING_PAYMENT",
+            totalCents: 3100,
+        });
+    });
+
+    it("returns null for an unknown order", async () => {
+        await expect(
+            getDb().$transaction((tx) =>
+                lockOrderForUpdate(tx, "00000000-0000-7000-8000-000000000000"),
+            ),
+        ).resolves.toBeNull();
+    });
+
+    it("makes a second transaction wait until the first one ends", async () => {
+        const user = await createUser();
+        const order = await insertOrder(user.id, [await createProduct()]);
+        const steps: string[] = [];
+        const held = Promise.withResolvers<void>();
+        const firstHasLock = Promise.withResolvers<void>();
+
+        const first = getDb().$transaction(async (tx) => {
+            await lockOrderForUpdate(tx, order.id);
+            steps.push("first locked");
+            firstHasLock.resolve();
+            await held.promise;
+            steps.push("first done");
+        });
+        await firstHasLock.promise;
+        const second = getDb().$transaction(async (tx) => {
+            await lockOrderForUpdate(tx, order.id);
+            steps.push("second locked");
+        });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        held.resolve();
+        await Promise.all([first, second]);
+
+        expect(steps).toEqual(["first locked", "first done", "second locked"]);
     });
 });
