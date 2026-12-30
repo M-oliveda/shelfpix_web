@@ -37,7 +37,9 @@ COPY . .
 
 EXPOSE 3000
 
-CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+# Compose bind-mounts ./src over the image, hiding any client generated at build time, so the
+# Prisma Client is generated at start-up (a few hundred ms) into the mounted src/generated.
+CMD ["sh", "-c", "npx prisma generate && exec npm run dev -- --hostname 0.0.0.0 --port 3000"]
 
 # ──────────────────────────────────────────────
 # Stage 4 — build the application
@@ -53,7 +55,8 @@ ENV APP_ENV=${APP_ENV} \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npm run build
+# `npm ci --ignore-scripts` skipped the postinstall hook; the build needs the generated client.
+RUN npx prisma generate && npm run build
 
 # ──────────────────────────────────────────────
 # Stage 5 — minimal production runtime

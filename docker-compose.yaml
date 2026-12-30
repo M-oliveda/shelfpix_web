@@ -24,6 +24,9 @@ services:
     volumes:
       - ./src:/app/src
       - ./public:/app/public
+      # Read-write so `prisma migrate dev` inside the container writes migrations to the host.
+      - ./prisma:/app/prisma
+      - ./prisma.config.ts:/app/prisma.config.ts:ro
       - ./next.config.ts:/app/next.config.ts:ro
       - ./tsconfig.json:/app/tsconfig.json:ro
       - ./.prettierrc.json:/app/.prettierrc.json:ro
