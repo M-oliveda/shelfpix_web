@@ -1,6 +1,6 @@
 import { validateSessionToken } from "@/server/auth/session";
 import { getDb } from "@/server/db";
-import { resetAuthRateLimits } from "@/server/http/rate-limit";
+import { resetRateLimits } from "@/server/http/rate-limit";
 import { createUser } from "@/test/factories";
 import { apiRequest, sessionCookieFrom } from "@/test/http";
 
@@ -12,7 +12,7 @@ const VALID = { name: "Ada Lovelace", email: "Ada@Example.com", password: "corre
 const register = (options: Parameters<typeof apiRequest>[1] = {}): Promise<Response> =>
     POST(apiRequest(PATH, { method: "POST", body: VALID, ...options }), undefined);
 
-beforeEach(() => resetAuthRateLimits());
+beforeEach(() => resetRateLimits());
 
 describe("POST /api/v1/auth/register", () => {
     it("creates the account, returns 201 with the public user, and sets the session cookie", async () => {

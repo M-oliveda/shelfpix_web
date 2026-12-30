@@ -37,7 +37,32 @@ export function enforceAuthRateLimit(scope: AuthRateLimitScope, request: Request
     }
 }
 
+/** Payment attempts each customer may start per window (MASTERPLAN §10). */
+export const PAYMENT_RATE_LIMIT_MAX = 10;
+export const PAYMENT_RATE_LIMIT_WINDOW_MS = 60_000;
+
+let paymentLimiter: RateLimiter | null = null;
+
+/**
+ * Counts one payment creation for `userId` ({@link PAYMENT_RATE_LIMIT_MAX} per minute), keeping a
+ * client from hammering the gateway's 120 requests/minute budget. Per user, not per IP, because
+ * the route is authenticated. In-memory and per instance, like the auth limits.
+ *
+ * @throws {RateLimitError} once the budget is spent.
+ */
+export function enforcePaymentRateLimit(userId: string): void {
+    paymentLimiter ??= createRateLimiter({
+        max: PAYMENT_RATE_LIMIT_MAX,
+        windowMs: PAYMENT_RATE_LIMIT_WINDOW_MS,
+    });
+    const result = paymentLimiter.consume(userId);
+    if (!result.allowed) {
+        throw new RateLimitError(Math.max(1, Math.ceil(result.retryAfterMs / 1000)));
+    }
+}
+
 /** Forgets every counter. Tests only. */
-export function resetAuthRateLimits(): void {
+export function resetRateLimits(): void {
     limiters.clear();
+    paymentLimiter = null;
 }
