@@ -48,6 +48,10 @@ export default defineConfig({
             NEXT_PUBLIC_SITE_URL: baseURL,
             // Both projects, parallel workers and retries share one IP: keep 429 out of e2e.
             AUTH_RATE_LIMIT_MAX: "1000",
+            // Payments run against the in-memory fake: e2e never reaches the real gateway
+            // (AGENTS §5). One `next start` process keeps its state for the whole run.
+            PAYMENT_GATEWAY: "fake",
+            PAYMENTS_SIMULATION_ENABLED: "true",
         },
     },
 });
