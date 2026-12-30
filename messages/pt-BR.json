@@ -119,6 +119,26 @@
     "viewCart": "Ver carrinho",
     "limitReached": "Você já tem o máximo de {max} cópias no carrinho."
   },
+  "cart": {
+    "metaTitle": "Carrinho",
+    "title": "Seu carrinho",
+    "emptyTitle": "Seu carrinho está vazio",
+    "emptyDescription": "Encontre algo para ler no catálogo.",
+    "browse": "Ver o catálogo",
+    "itemsLabel": "Itens do seu carrinho",
+    "quantity": "Quantidade",
+    "quantityFor": "Quantidade de {title}",
+    "decrease": "Remover uma cópia de {title}",
+    "increase": "Adicionar uma cópia de {title}",
+    "remove": "Remover {title}",
+    "removeShort": "Remover",
+    "unitPrice": "{price} cada",
+    "summary": "Resumo do pedido",
+    "subtotal": "Subtotal estimado",
+    "priceNote": "Os preços são confirmados no servidor quando você finaliza o pedido.",
+    "checkout": "Ir para o checkout",
+    "continueShopping": "Continuar comprando"
+  },
   "validation": {
     "invalid": "Confira este campo.",
     "emailRequired": "Informe seu e-mail.",

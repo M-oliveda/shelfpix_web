@@ -119,6 +119,26 @@
     "viewCart": "View cart",
     "limitReached": "You already have the maximum of {max} copies in your cart."
   },
+  "cart": {
+    "metaTitle": "Cart",
+    "title": "Your cart",
+    "emptyTitle": "Your cart is empty",
+    "emptyDescription": "Find something to read in the catalog.",
+    "browse": "Browse the catalog",
+    "itemsLabel": "Items in your cart",
+    "quantity": "Quantity",
+    "quantityFor": "Quantity of {title}",
+    "decrease": "Remove one copy of {title}",
+    "increase": "Add one copy of {title}",
+    "remove": "Remove {title}",
+    "removeShort": "Remove",
+    "unitPrice": "{price} each",
+    "summary": "Order summary",
+    "subtotal": "Estimated subtotal",
+    "priceNote": "Prices are confirmed on the server when you place the order.",
+    "checkout": "Go to checkout",
+    "continueShopping": "Continue shopping"
+  },
   "validation": {
     "invalid": "Check this field.",
     "emailRequired": "Enter your email address.",
