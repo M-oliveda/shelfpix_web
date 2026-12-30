@@ -141,7 +141,7 @@ src/openapi/       OpenAPI document generation
 src/components/    UI components
 src/stores/        client state (shopping cart)
 src/hooks/         reusable React hooks (focus trap, scroll lock)
-src/config/        static shell copy (moves to messages/ in Phase 4)
+src/config/        locale-independent constants (brand name, theme colour, source URL)
 .claude/           Claude Code permissions (allow / ask / deny)
 components.json    shadcn/ui config for Origin UI (base-nova)
 src/lib/           env, logger, security headers, money formatting
@@ -404,11 +404,32 @@ curl -i -b cookies.txt http://localhost:3000/api/v1/auth/me
 curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
 ```
 
+Catalog and orders (Phase 4). Prices are integer cents (BRL). An order takes only product ids and
+quantities (1–5 copies per book): the server reads every price from the database, so a price sent by
+the client is ignored.
+
+```bash
+# Catalog: search by title or author, paginated (200) · one product (200, or 404)
+curl -s "http://localhost:3000/api/v1/products?q=pix&page=1&pageSize=12"
+curl -s http://localhost:3000/api/v1/products/pix-in-practice
+
+# Create a PENDING_PAYMENT order from cart lines (201) — sign in first (cookies.txt)
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/orders \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"productId":"<product id>","quantity":2}]}'
+
+# My orders, filtered and paginated (200) · one order with items and payments (200)
+curl -s -b cookies.txt "http://localhost:3000/api/v1/orders?status=PENDING_PAYMENT&from=2026-12-01"
+curl -s -b cookies.txt http://localhost:3000/api/v1/orders/<order id>
+```
+
 Errors use one format, `{ "error": { "code", "message", "details?", "correlationId" } }`: `400`
 (`VALIDATION_FAILED` with `details.fieldErrors`, `INVALID_JSON`), `401` (`UNAUTHENTICATED`,
-`INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`), `409` (`EMAIL_TAKEN`), `413`, `415`, and `429`
-(`RATE_LIMITED` with `Retry-After`). Examples for the remaining endpoints arrive with Swagger UI in
-Phase 7.
+`INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`, `FORBIDDEN` for another customer's order),
+`404` (`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`), `409` (`EMAIL_TAKEN`), `413`, `415`, `422`
+(`ORDER_EMPTY`, `ORDER_INVALID_QUANTITY`, `PRODUCT_UNAVAILABLE` with `details.productIds`), and
+`429` (`RATE_LIMITED` with `Retry-After`). Examples for the remaining endpoints arrive with Swagger
+UI in Phase 7.
 
 ## Testing
 
@@ -428,6 +449,9 @@ from `DATABASE_URL` (or set `TEST_DATABASE_URL`). Without either, the tests use 
 `localhost:5432`. Before the run, Vitest creates the database if needed and applies the migrations.
 Every table is emptied before each test, and the files run one at a time. As a safeguard, the run
 refuses any database whose name does not end in `_test`.
+
+**End-to-end tests** browse the seeded catalog, so run `npm run db:seed` on the database in
+`DATABASE_URL` first (CI does this after `db:deploy`).
 
 ## Scripts
 
@@ -526,8 +550,14 @@ Known limitations so far:
 - **The `Origin` check compares against `NEXT_PUBLIC_SITE_URL`**: open the app on that exact origin.
   The local basic-auth gate (`http://localhost:8080`) serves a different origin, so browser sign-in
   through it needs `NEXT_PUBLIC_SITE_URL=http://localhost:8080`.
-- **Auth screens are English-only** at `/sign-in` and `/sign-up` until `next-intl` lands in Phase 4,
-  when they move under `/{locale}/` with translated copy.
+- **The cart lives in one browser** (`localStorage`, synced across its tabs), not in the account:
+  signing in on another device starts with an empty cart. Its prices are a display snapshot; the
+  order total always comes from the server.
+- **Catalog search matches title and author only** (case-insensitive `contains`), not descriptions.
+- **Origin UI's `PaginationLink` renders anchors with `role="button"`** (it wraps them in Base UI's
+  `Button`). Shelfpix keeps the copy unchanged and paginates with `Link` + `buttonVariants` instead;
+  the fix belongs upstream.
+- **Order pages show status, items, and total only** until Pix payment lands in Phase 5.
 - **Error red is darker than Origin UI's**: `--destructive` uses red-700 because the design system's
   `#EF4444` reaches only ~3.8:1 on white, below WCAG AA for error text (see `globals.css`).
 
@@ -559,8 +589,9 @@ design system: shadcn/ui components in the `base-nova` style on top of **`@base-
 documented with live previews, design tokens (brand palette, semantic colors, typography, radius),
 and a machine-readable `design-spec.md`. Like shadcn/ui, it is copy-owned: Shelfpix copies only the
 components its screens need into `src/components/ui/` and the tokens into `globals.css`, so there is
-no runtime dependency on the design system repository. Reusing it keeps the UI consistent and
-accessible while spending the challenge time on the payment flow.
+no runtime dependency on the design system repository. Copied so far: alert, badge, button, card,
+empty, field, input, label, pagination, separator, skeleton, and textarea. Reusing it keeps the UI
+consistent and accessible while spending the challenge time on the payment flow.
 
 ### Why English Is the Default Language
 

@@ -136,6 +136,10 @@ jobs:
       - name: Apply database migrations
         run: npm run db:deploy
 
+      # The shop e2e flow browses the seeded catalog; no ADMIN_* here, so no admin is created.
+      - name: Seed the catalog
+        run: npm run db:seed
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

@@ -7,6 +7,7 @@ import {
     NotFoundError,
     PayloadTooLargeError,
     RateLimitError,
+    UnprocessableError,
     UnsupportedMediaTypeError,
     ValidationError,
 } from "@/lib/errors";
@@ -38,6 +39,7 @@ describe("statusForError", () => {
         [new ConflictError("EMAIL_TAKEN", "Taken."), 409],
         [new PayloadTooLargeError(10), 413],
         [new UnsupportedMediaTypeError(), 415],
+        [new UnprocessableError("ORDER_EMPTY", "Empty."), 422],
         [new RateLimitError(5), 429],
         [new Error("boom"), 500],
         ["not an error", 500],
@@ -95,6 +97,29 @@ describe("withRoute", () => {
         expect(response.status).toBe(429);
         expect(response.headers.get("Retry-After")).toBe("30");
         expect((await response.json()).error.code).toBe("RATE_LIMITED");
+    });
+
+    it("returns the details of a 422", async () => {
+        const error = new UnprocessableError("PRODUCT_UNAVAILABLE", "Unavailable.", {
+            productIds: ["p1"],
+        });
+
+        const response = await failingRoute(error)(request(), undefined);
+
+        expect(response.status).toBe(422);
+        expect((await response.json()).error).toMatchObject({
+            code: "PRODUCT_UNAVAILABLE",
+            details: { productIds: ["p1"] },
+        });
+    });
+
+    it("omits details from a 422 without any", async () => {
+        const response = await failingRoute(new UnprocessableError("ORDER_EMPTY", "Empty."))(
+            request(),
+            undefined,
+        );
+
+        expect((await response.json()).error).not.toHaveProperty("details");
     });
 
     it("keeps the code of other domain errors and logs the rejection", async () => {

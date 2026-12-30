@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SEARCH_MAX_LENGTH } from "./catalog";
+
 /**
  * Password policy for customer accounts: the same 12-character floor as `ADMIN_PASSWORD`. The
  * ceiling bounds the argon2 work a single request can cause.
@@ -21,6 +23,7 @@ export const VALIDATION_VALUES = {
     nameMax: NAME_MAX_LENGTH,
     passwordMin: PASSWORD_MIN_LENGTH,
     passwordMax: PASSWORD_MAX_LENGTH,
+    searchMax: SEARCH_MAX_LENGTH,
 } as const;
 
 /** Email as stored: trimmed and lowercased, so sign-in is case-insensitive. */

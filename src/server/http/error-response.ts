@@ -9,6 +9,7 @@ import {
     PayloadTooLargeError,
     RateLimitError,
     UnauthorizedError,
+    UnprocessableError,
     UnsupportedMediaTypeError,
     ValidationError,
 } from "@/lib/errors";
@@ -36,6 +37,7 @@ const STATUS_BY_ERROR: ReadonlyArray<readonly [ErrorClass, number]> = [
     [ConflictError, 409],
     [PayloadTooLargeError, 413],
     [UnsupportedMediaTypeError, 415],
+    [UnprocessableError, 422],
     [RateLimitError, 429],
 ];
 
@@ -74,6 +76,8 @@ export function errorResponse(error: unknown, correlationId: string, logger: Log
 
     if (error instanceof ValidationError) {
         details = { fieldErrors: error.fieldErrors };
+    } else if (error instanceof UnprocessableError) {
+        details = error.details;
     } else if (error instanceof RateLimitError) {
         headers.set("Retry-After", String(error.retryAfterSeconds));
     }

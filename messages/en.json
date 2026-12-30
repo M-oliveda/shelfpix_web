@@ -13,7 +13,10 @@
   "header": {
     "home": "Shelfpix home",
     "primaryNav": "Main",
-    "account": "Account"
+    "account": "Account",
+    "catalog": "Catalog",
+    "cart": "Cart",
+    "cartItems": ", {count, plural, =0 {empty} one {# item} other {# items}}"
   },
   "localeSwitcher": {
     "label": "Language",
@@ -69,6 +72,108 @@
       "signOutFailed": "Could not sign out. Try again."
     }
   },
+  "sandboxBanner": {
+    "label": "Sandbox environment",
+    "message": "No real money moves here: Pix payments run against the Juntos Se Faz test gateway."
+  },
+  "footer": {
+    "tagline": "E-books and PDF guides, paid with Pix.",
+    "source": "Source code on GitHub",
+    "license": "Licensed under AGPL-3.0"
+  },
+  "catalog": {
+    "metaTitle": "Catalog",
+    "title": "Find your next read",
+    "description": "E-books and PDF guides on software, product and personal finance. Pay with Pix in seconds.",
+    "searchLabel": "Search by title or author",
+    "searchPlaceholder": "Title or author",
+    "searchSubmit": "Search",
+    "resultCount": "{count, plural, =0 {No books} one {# book} other {# books}}",
+    "resultCountFor": "{count, plural, =0 {No books} one {# book} other {# books}} for “{query}”",
+    "clearSearch": "Clear search",
+    "emptyTitle": "No books found",
+    "emptyDescription": "Try another title or author, or browse the full catalog.",
+    "emptyPageTitle": "This page is empty",
+    "emptyPageDescription": "There are fewer pages than that. Go back to the first page.",
+    "firstPage": "Go to the first page",
+    "pagination": "Catalog pages",
+    "previous": "Previous",
+    "next": "Next",
+    "previousLabel": "Previous page",
+    "nextLabel": "Next page",
+    "pageOf": "Page {page} of {totalPages}",
+    "byAuthor": "by {author}",
+    "pages": "{count} pages",
+    "viewDetails": "View details of {title}"
+  },
+  "book": {
+    "notFoundTitle": "Book not found",
+    "backToCatalog": "Back to the catalog",
+    "price": "Price",
+    "length": "Length",
+    "pages": "{count} pages",
+    "format": "Format",
+    "formatValue": "PDF e-book",
+    "addToCart": "Add to cart",
+    "added": "Added to your cart.",
+    "viewCart": "View cart",
+    "limitReached": "You already have the maximum of {max} copies in your cart."
+  },
+  "cart": {
+    "metaTitle": "Cart",
+    "title": "Your cart",
+    "emptyTitle": "Your cart is empty",
+    "emptyDescription": "Find something to read in the catalog.",
+    "browse": "Browse the catalog",
+    "itemsLabel": "Items in your cart",
+    "quantity": "Quantity",
+    "quantityFor": "Quantity of {title}",
+    "decrease": "Remove one copy of {title}",
+    "increase": "Add one copy of {title}",
+    "remove": "Remove {title}",
+    "removeShort": "Remove",
+    "unitPrice": "{price} each",
+    "summary": "Order summary",
+    "subtotal": "Estimated subtotal",
+    "priceNote": "Prices are confirmed on the server when you place the order.",
+    "checkout": "Go to checkout",
+    "continueShopping": "Continue shopping"
+  },
+  "checkout": {
+    "metaTitle": "Checkout",
+    "title": "Checkout",
+    "description": "Review your order. You will pay with Pix on the next page.",
+    "emptyTitle": "Nothing to check out",
+    "emptyDescription": "Your cart is empty. Add a book from the catalog first.",
+    "itemsLabel": "Order items",
+    "lineQuantity": "{count} × {price}",
+    "total": "Estimated total",
+    "editCart": "Edit cart",
+    "placeOrder": "Place order",
+    "placing": "Placing order…",
+    "placed": "Order placed. Opening it…",
+    "removeUnavailable": "Remove unavailable items",
+    "signInAgain": "Sign in again"
+  },
+  "orders": {
+    "metaTitle": "Order",
+    "title": "Order details",
+    "reference": "Order {id}",
+    "placedOn": "Placed on {date}",
+    "statusLabel": "Status",
+    "itemsLabel": "Items",
+    "lineQuantity": "{count} × {price}",
+    "total": "Total",
+    "awaitingPayment": "This order is waiting for payment. Pix payment is the next step.",
+    "backToCatalog": "Back to the catalog",
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PAID": "Paid",
+      "PAYMENT_FAILED": "Payment failed",
+      "CANCELLED": "Cancelled",
+      "REFUNDED": "Refunded"
+    }
+  },
   "validation": {
     "invalid": "Check this field.",
     "emailRequired": "Enter your email address.",
@@ -79,7 +184,9 @@
     "passwordRequired": "Enter your password.",
     "newPasswordRequired": "Enter a password.",
     "passwordTooShort": "Use at least {passwordMin} characters.",
-    "passwordTooLong": "Use at most {passwordMax} characters."
+    "passwordTooLong": "Use at most {passwordMax} characters.",
+    "searchTooLong": "Use at most {searchMax} characters.",
+    "dateRangeInvalid": "The end date must be on or after the start date."
   },
   "errors": {
     "UNEXPECTED": "Something went wrong on our side. Try again in a moment.",
@@ -89,6 +196,13 @@
     "VALIDATION_FAILED": "Some fields need your attention.",
     "ORIGIN_NOT_ALLOWED": "This request was blocked for your security. Reload the page and try again.",
     "NETWORK_ERROR": "We could not reach Shelfpix. Check your connection and try again.",
-    "UNAUTHENTICATED": "Your session has ended. Sign in again to continue."
+    "UNAUTHENTICATED": "Your session has ended. Sign in again to continue.",
+    "FORBIDDEN": "You are not allowed to do that.",
+    "NOT_FOUND": "We could not find what you were looking for.",
+    "PRODUCT_NOT_FOUND": "This book is not available.",
+    "ORDER_NOT_FOUND": "We could not find this order.",
+    "ORDER_EMPTY": "Your cart is empty. Add a book before placing an order.",
+    "ORDER_INVALID_QUANTITY": "Each book can have between 1 and 5 copies. Adjust your cart and try again.",
+    "PRODUCT_UNAVAILABLE": "Some books in your cart are no longer available. Remove them and try again."
   }
 }

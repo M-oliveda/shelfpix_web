@@ -103,6 +103,21 @@ export class ConflictError extends DomainError {
     }
 }
 
+/**
+ * The request is well formed but breaks a business rule (MASTERPLAN §7, 422): an empty order, a
+ * quantity out of range, or a product that cannot be sold. `details` carries ids only.
+ */
+export class UnprocessableError extends DomainError {
+    override name: string = "UnprocessableError";
+
+    readonly details: Record<string, unknown> | undefined;
+
+    constructor(code: string, message: string, details?: Record<string, unknown>) {
+        super(code, message);
+        this.details = details;
+    }
+}
+
 /** A client exceeded its request allowance; `retryAfterSeconds` feeds the `Retry-After` header. */
 export class RateLimitError extends DomainError {
     override name: string = "RateLimitError";

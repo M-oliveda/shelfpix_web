@@ -4,13 +4,13 @@ import { expect, test } from "@playwright/test";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
 test.describe("smoke", () => {
-    test("home page renders the product heading", async ({ page }) => {
+    test("home page renders the catalog heading", async ({ page }) => {
         const response = await page.goto("/");
 
         expect(response?.status()).toBe(200);
         await expect(page).toHaveURL(/\/en$/);
         await expect(page.getByRole("main")).toBeVisible();
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shelfpix");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find your next read");
     });
 
     test("page never scrolls horizontally", async ({ page }) => {
@@ -87,6 +87,6 @@ test.describe("smoke", () => {
 
         await page.getByRole("link", { name: "Back to the home page" }).click();
         await expect(page).toHaveURL(/\/en$/);
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shelfpix");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find your next read");
     });
 });

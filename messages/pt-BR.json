@@ -13,7 +13,10 @@
   "header": {
     "home": "Página inicial da Shelfpix",
     "primaryNav": "Principal",
-    "account": "Conta"
+    "account": "Conta",
+    "catalog": "Catálogo",
+    "cart": "Carrinho",
+    "cartItems": ", {count, plural, =0 {vazio} one {# item} other {# itens}}"
   },
   "localeSwitcher": {
     "label": "Idioma",
@@ -69,6 +72,108 @@
       "signOutFailed": "Não foi possível sair. Tente de novo."
     }
   },
+  "sandboxBanner": {
+    "label": "Ambiente de testes",
+    "message": "Nenhum dinheiro real é movimentado: os pagamentos Pix usam o gateway de testes da Juntos Se Faz."
+  },
+  "footer": {
+    "tagline": "E-books e guias em PDF, pagos com Pix.",
+    "source": "Código-fonte no GitHub",
+    "license": "Licenciado sob AGPL-3.0"
+  },
+  "catalog": {
+    "metaTitle": "Catálogo",
+    "title": "Encontre sua próxima leitura",
+    "description": "E-books e guias em PDF sobre software, produto e finanças pessoais. Pague com Pix em segundos.",
+    "searchLabel": "Buscar por título ou autor",
+    "searchPlaceholder": "Título ou autor",
+    "searchSubmit": "Buscar",
+    "resultCount": "{count, plural, =0 {Nenhum livro} one {# livro} other {# livros}}",
+    "resultCountFor": "{count, plural, =0 {Nenhum livro} one {# livro} other {# livros}} para “{query}”",
+    "clearSearch": "Limpar busca",
+    "emptyTitle": "Nenhum livro encontrado",
+    "emptyDescription": "Tente outro título ou autor, ou veja o catálogo completo.",
+    "emptyPageTitle": "Esta página está vazia",
+    "emptyPageDescription": "Há menos páginas do que isso. Volte para a primeira página.",
+    "firstPage": "Ir para a primeira página",
+    "pagination": "Páginas do catálogo",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "previousLabel": "Página anterior",
+    "nextLabel": "Próxima página",
+    "pageOf": "Página {page} de {totalPages}",
+    "byAuthor": "de {author}",
+    "pages": "{count} páginas",
+    "viewDetails": "Ver detalhes de {title}"
+  },
+  "book": {
+    "notFoundTitle": "Livro não encontrado",
+    "backToCatalog": "Voltar ao catálogo",
+    "price": "Preço",
+    "length": "Extensão",
+    "pages": "{count} páginas",
+    "format": "Formato",
+    "formatValue": "E-book em PDF",
+    "addToCart": "Adicionar ao carrinho",
+    "added": "Adicionado ao seu carrinho.",
+    "viewCart": "Ver carrinho",
+    "limitReached": "Você já tem o máximo de {max} cópias no carrinho."
+  },
+  "cart": {
+    "metaTitle": "Carrinho",
+    "title": "Seu carrinho",
+    "emptyTitle": "Seu carrinho está vazio",
+    "emptyDescription": "Encontre algo para ler no catálogo.",
+    "browse": "Ver o catálogo",
+    "itemsLabel": "Itens do seu carrinho",
+    "quantity": "Quantidade",
+    "quantityFor": "Quantidade de {title}",
+    "decrease": "Remover uma cópia de {title}",
+    "increase": "Adicionar uma cópia de {title}",
+    "remove": "Remover {title}",
+    "removeShort": "Remover",
+    "unitPrice": "{price} cada",
+    "summary": "Resumo do pedido",
+    "subtotal": "Subtotal estimado",
+    "priceNote": "Os preços são confirmados no servidor quando você finaliza o pedido.",
+    "checkout": "Ir para o checkout",
+    "continueShopping": "Continuar comprando"
+  },
+  "checkout": {
+    "metaTitle": "Checkout",
+    "title": "Checkout",
+    "description": "Revise seu pedido. Você pagará com Pix na próxima página.",
+    "emptyTitle": "Nada para finalizar",
+    "emptyDescription": "Seu carrinho está vazio. Adicione um livro do catálogo primeiro.",
+    "itemsLabel": "Itens do pedido",
+    "lineQuantity": "{count} × {price}",
+    "total": "Total estimado",
+    "editCart": "Editar carrinho",
+    "placeOrder": "Fazer pedido",
+    "placing": "Fazendo pedido…",
+    "placed": "Pedido feito. Abrindo…",
+    "removeUnavailable": "Remover itens indisponíveis",
+    "signInAgain": "Entrar novamente"
+  },
+  "orders": {
+    "metaTitle": "Pedido",
+    "title": "Detalhes do pedido",
+    "reference": "Pedido {id}",
+    "placedOn": "Feito em {date}",
+    "statusLabel": "Status",
+    "itemsLabel": "Itens",
+    "lineQuantity": "{count} × {price}",
+    "total": "Total",
+    "awaitingPayment": "Este pedido está aguardando pagamento. O pagamento com Pix é o próximo passo.",
+    "backToCatalog": "Voltar ao catálogo",
+    "status": {
+      "PENDING_PAYMENT": "Aguardando pagamento",
+      "PAID": "Pago",
+      "PAYMENT_FAILED": "Pagamento falhou",
+      "CANCELLED": "Cancelado",
+      "REFUNDED": "Reembolsado"
+    }
+  },
   "validation": {
     "invalid": "Confira este campo.",
     "emailRequired": "Informe seu e-mail.",
@@ -79,7 +184,9 @@
     "passwordRequired": "Informe sua senha.",
     "newPasswordRequired": "Crie uma senha.",
     "passwordTooShort": "Use pelo menos {passwordMin} caracteres.",
-    "passwordTooLong": "Use no máximo {passwordMax} caracteres."
+    "passwordTooLong": "Use no máximo {passwordMax} caracteres.",
+    "searchTooLong": "Use no máximo {searchMax} caracteres.",
+    "dateRangeInvalid": "A data final deve ser igual ou posterior à data inicial."
   },
   "errors": {
     "UNEXPECTED": "Algo deu errado do nosso lado. Tente de novo em instantes.",
@@ -89,6 +196,13 @@
     "VALIDATION_FAILED": "Alguns campos precisam de atenção.",
     "ORIGIN_NOT_ALLOWED": "Esta requisição foi bloqueada para sua segurança. Recarregue a página e tente de novo.",
     "NETWORK_ERROR": "Não conseguimos falar com a Shelfpix. Verifique sua conexão e tente de novo.",
-    "UNAUTHENTICATED": "Sua sessão terminou. Entre de novo para continuar."
+    "UNAUTHENTICATED": "Sua sessão terminou. Entre de novo para continuar.",
+    "FORBIDDEN": "Você não tem permissão para fazer isso.",
+    "NOT_FOUND": "Não encontramos o que você procurava.",
+    "PRODUCT_NOT_FOUND": "Este livro não está disponível.",
+    "ORDER_NOT_FOUND": "Não encontramos este pedido.",
+    "ORDER_EMPTY": "Seu carrinho está vazio. Adicione um livro antes de fazer o pedido.",
+    "ORDER_INVALID_QUANTITY": "Cada livro pode ter de 1 a 5 cópias. Ajuste o carrinho e tente novamente.",
+    "PRODUCT_UNAVAILABLE": "Alguns livros do seu carrinho não estão mais disponíveis. Remova-os e tente novamente."
   }
 }

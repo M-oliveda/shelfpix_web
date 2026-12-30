@@ -6,3 +6,6 @@ export const SITE_NAME = "Shelfpix";
 
 /** Browser UI colour; the page background. */
 export const THEME_COLOR = "#ffffff";
+
+/** Public source repository (D8), linked from the footer. */
+export const SOURCE_URL = "https://github.com/M-oliveda/shelfpix_web";

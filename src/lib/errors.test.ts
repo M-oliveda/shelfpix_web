@@ -9,6 +9,7 @@ import {
     PayloadTooLargeError,
     RateLimitError,
     UnauthorizedError,
+    UnprocessableError,
     UnsupportedMediaTypeError,
     ValidationError,
 } from "./errors";
@@ -80,5 +81,18 @@ describe("access errors", () => {
         expect(error.name).toBe("InvalidCredentialsError");
         expect(error.code).toBe("INVALID_CREDENTIALS");
         expect(error.message).toBe("Email or password is incorrect.");
+    });
+});
+
+describe("UnprocessableError", () => {
+    it("carries a business-rule code and optional details", () => {
+        expect(new UnprocessableError("ORDER_EMPTY", "Empty.")).toMatchObject({
+            name: "UnprocessableError",
+            code: "ORDER_EMPTY",
+            details: undefined,
+        });
+        expect(
+            new UnprocessableError("PRODUCT_UNAVAILABLE", "Gone.", { productIds: ["p1"] }),
+        ).toMatchObject({ details: { productIds: ["p1"] } });
     });
 });
