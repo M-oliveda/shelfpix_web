@@ -19,11 +19,19 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
     "prepare": "husky"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
     "@hookform/resolvers": "7.0.7",
+    "@node-rs/argon2": "2.2.2",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "framer-motion": "14.14.0",
@@ -32,6 +40,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "7.92.0",
+    "server-only": "0.0.1",
     "tailwind-merge": "3.7.0",
     "winston": "3.19.0",
     "zod": "4.6.7"
@@ -58,8 +67,10 @@
     "msw": "3.0.6",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1",
+    "prisma": "7.10.1",
     "shadcn": "4.24.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.18",
     "tw-animate-css": "1.5.0",
     "typescript": "5.9.3",
     "vitest": "5.1.0"
@@ -72,5 +83,14 @@
     "*.{json,md,css,yml,yaml}": [
       "prettier --write"
     ]
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "prisma": {
+      "mysql2": "3.27.0"
+    }
   }
 }
