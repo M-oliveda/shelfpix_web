@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-/** Origin the integration tests run under (`NEXT_PUBLIC_SITE_URL` in `src/test/db/setup.ts`). */
-export const TEST_ORIGIN = "http://localhost:3000";
+/**
+ * Origin the integration tests run under: the same `NEXT_PUBLIC_SITE_URL` the origin check reads
+ * (defaulted in `src/test/db/setup.ts`), so CI can run on any port.
+ */
+export const TEST_ORIGIN = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000")
+    .origin;
 
 export type TestRequestOptions = {
     method?: string;
