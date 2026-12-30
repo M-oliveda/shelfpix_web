@@ -1,0 +1,582 @@
+# Shelfpix — E-Book Storefront with Pix (Juntos se Faz · Full Stack Internship Challenge)
+
+**Shelfpix** is a full stack web application where users browse a catalog of e-books and PDF guides,
+place an order, pay with **Pix** through the **Juntos Se Faz** test payment gateway, and track
+payment status in real time. Both the front-end and API live inside a single **Next.js** app, data
+is persisted in **PostgreSQL**, and the REST API is documented with **Swagger/OpenAPI**. The project
+uses **English as its default language** across documentation, API specs, seed data, and UI, while
+providing full **Brazilian Portuguese (`pt-BR`)** support in the interface (see
+[Why English Is the Default Language](#why-english-is-the-default-language)).
+
+Built as the technical challenge for the **Juntos se Faz Full Stack Internship** hiring process. The
+goal is to demonstrate UI engineering, REST API design, relational data persistence, external
+payment gateway integration, code organization, security, and error handling.
+
+> **Sandbox Environment.** All payments use the Juntos Se Faz staging environment: no real money is
+> charged and the displayed Pix code is not payable. Use the "Sandbox" panel on the order page to
+> approve, decline, expire, or cancel a payment.
+
+| Item                  | Link                                        |
+| --------------------- | ------------------------------------------- |
+| Hosted application    | `https://shelfpix.moliveda.dev` (Phase 9)   |
+| Hosted API            | `https://shelfpix.moliveda.dev/api/v1`      |
+| Swagger UI (local)    | `http://localhost:3000/en/api-docs`         |
+| OpenAPI specification | `http://localhost:3000/api/v1/openapi.json` |
+| Project blueprint     | [`MASTERPLAN.md`](./MASTERPLAN.md)          |
+| AI agent instructions | [`AGENTS.md`](./AGENTS.md)                  |
+
+## Table of Contents
+
+- [Shelfpix — E-Book Storefront with Pix (Juntos se Faz · Full Stack Internship Challenge)](#shelfpix--e-book-storefront-with-pix-juntos-se-faz--full-stack-internship-challenge)
+  - [Table of Contents](#table-of-contents)
+  - [Features](#features)
+  - [Tech Stack](#tech-stack)
+  - [Architecture](#architecture)
+  - [Project Structure](#project-structure)
+  - [Running Locally](#running-locally)
+    - [Prerequisites](#prerequisites)
+    - [With Docker (Recommended)](#with-docker-recommended)
+    - [Without Docker](#without-docker)
+  - [Docker Operations](#docker-operations)
+    - [1. Local Development (Hot Reload)](#1-local-development-hot-reload)
+    - [2. Running Commands Inside the Container](#2-running-commands-inside-the-container)
+    - [3. Hosted Environments](#3-hosted-environments)
+  - [Database](#database)
+  - [Environment Variables](#environment-variables)
+  - [Payment Gateway and Flow](#payment-gateway-and-flow)
+    - [Obtaining the Gateway Token](#obtaining-the-gateway-token)
+    - [Front-End and Back-End Flow](#front-end-and-back-end-flow)
+    - [Payment States](#payment-states)
+    - [Why Our Database Is the Source of Truth](#why-our-database-is-the-source-of-truth)
+  - [API Documentation (Swagger UI)](#api-documentation-swagger-ui)
+    - [Testing the API via Swagger UI](#testing-the-api-via-swagger-ui)
+    - [cURL Example](#curl-example)
+  - [Testing](#testing)
+  - [Scripts](#scripts)
+  - [Environments and Deployment](#environments-and-deployment)
+  - [Security](#security)
+  - [Decisions and Known Limitations](#decisions-and-known-limitations)
+    - [Why Next.js Instead of a Separate Express API](#why-nextjs-instead-of-a-separate-express-api)
+    - [Design System: Origin UI](#design-system-origin-ui)
+    - [Why English Is the Default Language](#why-english-is-the-default-language)
+  - [Use of Artificial Intelligence](#use-of-artificial-intelligence)
+    - [How I Approach AI-Assisted Development](#how-i-approach-ai-assisted-development)
+    - [Tools and Stages](#tools-and-stages)
+    - [Features or Snippets Developed with AI Assistance](#features-or-snippets-developed-with-ai-assistance)
+    - [How Code Was Reviewed, Validated, and Tested](#how-code-was-reviewed-validated-and-tested)
+  - [Git and Commits](#git-and-commits)
+  - [License](#license)
+
+## Features
+
+- E-book catalog with search and product detail page.
+- Shopping cart persisted in the browser.
+- Customer sign-up, sign-in, and sign-out with secure cookie-based sessions.
+- Order creation with server-side price recalculation.
+- **Pix** payment via the Juntos Se Faz gateway (sandbox) with **idempotency**, a payment state
+  machine, and an audit event timeline.
+- Real-time payment status polling and an interactive simulation panel (approve, decline, expire,
+  cancel).
+- Order history with status and date-range filters.
+- Admin area listing all transactions with filters and a refund action.
+- Bilingual UI (`en` default / `pt-BR`), responsive and accessible.
+- Versioned REST API (`/api/v1`) documented with OpenAPI 3.1 and Swagger UI.
+
+_Screenshots: to be added in Phase 10._
+
+## Tech Stack
+
+| Layer             | Technologies                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| Runtime           | Node.js 26, npm                                                                                          |
+| Framework         | Next.js 16 (App Router, route handlers), React 19, TypeScript                                            |
+| UI                | Tailwind CSS v4, **Origin UI** design system (shadcn/ui `base-nova` on `@base-ui/react`), `lucide-react` |
+| Forms & data      | React Hook Form, Zod, TanStack Query, TanStack Table, Zustand                                            |
+| i18n              | `next-intl` (`en` default and `pt-BR`)                                                                   |
+| Database          | PostgreSQL 18, Prisma ORM + Prisma Migrate                                                               |
+| Authentication    | Custom sessions with argon2id password hashing and `httpOnly` cookies                                    |
+| API documentation | OpenAPI 3.1 generated from Zod schemas (`@asteasolutions/zod-to-openapi`) + Swagger UI                   |
+| Logging           | `winston` (structured JSON with _correlation ID_)                                                        |
+| Code quality      | ESLint, Prettier, Husky, lint-staged                                                                     |
+| Testing           | Vitest, React Testing Library, MSW, Playwright, axe                                                      |
+| Motion            | `framer-motion` (respects `prefers-reduced-motion`)                                                      |
+| Infrastructure    | Docker, Docker Compose, NGINX basic-auth gate, GitHub Actions, Google Cloud Run, Neon Postgres           |
+
+## Architecture
+
+A single Next.js application with responsibilities separated into clear server layers:
+
+```mermaid
+flowchart LR
+    UI["UI<br/>(Server & Client Components)"] -->|"JSON + cookie"| API["Route handlers<br/>/api/v1"]
+    API --> SVC["Services<br/>(business rules)"]
+    SVC --> REPO["Repositories<br/>(Prisma)"] --> DB[("PostgreSQL")]
+    SVC --> GW["IPaymentGateway"] -->|"HTTPS + Bearer"| JSF["Juntos Se Faz<br/>(staging)"]
+```
+
+- **Route handlers** validate inputs (Zod), authenticate/authorize requests, and map domain errors
+  to HTTP status codes.
+- **Services** own business rules: server-side pricing, state machine, idempotency, and database
+  transactions.
+- **Repositories** are the sole point of database access via Prisma.
+- **`IPaymentGateway`** isolates the external provider; tests substitute a _fake_ implementation.
+- **Zod schemas** are shared across forms, route handlers, and the OpenAPI specification.
+
+Why the API lives inside Next.js instead of a separate Express service:
+[Why Next.js Instead of a Separate Express API](#why-nextjs-instead-of-a-separate-express-api).
+
+Full details, entity-relationship diagram, and state machine:
+[`MASTERPLAN.md` §6](./MASTERPLAN.md#6-architecture).
+
+## Project Structure
+
+```text
+prisma/            schema, migrations, and seed script
+messages/          UI translations (en.json, pt-BR.json)
+src/app/[locale]/  pages (catalog, cart, checkout, orders, admin, api-docs)
+src/app/api/v1/    API route handlers
+src/server/        services, repositories, payment gateway, auth, HTTP utilities
+src/schemas/       shared Zod schemas
+src/openapi/       OpenAPI document generation
+src/components/    UI components
+src/stores/        client state (shopping cart)
+src/hooks/         reusable React hooks (focus trap, scroll lock)
+src/config/        static shell copy (moves to messages/ in Phase 4)
+.claude/           Claude Code permissions (allow / ask / deny)
+components.json    shadcn/ui config for Origin UI (base-nova)
+src/lib/           env, logger, security headers, money formatting
+tests/e2e/         Playwright end-to-end tests
+```
+
+_Full updated directory tree: to be filled in Phase 10._
+
+## Running Locally
+
+### Prerequisites
+
+- **Docker** and **Docker Compose** (recommended), or
+- **Node.js 26** (`nvm use`) and an accessible **PostgreSQL 18** instance.
+- A **Juntos Se Faz gateway token** (see
+  [Obtaining the Gateway Token](#obtaining-the-gateway-token)). Without a token, you can still run
+  locally with `PAYMENT_GATEWAY=fake`.
+
+### With Docker (Recommended)
+
+_Final commands to be confirmed in Phase 1._
+
+```bash
+git clone https://github.com/M-oliveda/shelfpix_web.git
+cd shelfpix-web
+cp .env.example .env                                  # fill in JSF_API_TOKEN and ADMIN_*
+docker compose up --build -d                          # app + PostgreSQL
+docker compose exec web npx prisma migrate deploy     # create database tables
+docker compose exec web npm run db:seed               # sample e-books + admin user
+```
+
+Open `http://localhost:3000`. Quick health check: `curl -i http://localhost:3000/health`.
+
+### Without Docker
+
+_To be confirmed in Phase 1._
+
+```bash
+nvm use
+npm ci
+cp .env.example .env                                  # point DATABASE_URL to your PostgreSQL instance
+npx prisma migrate deploy
+npm run db:seed
+npm run dev
+```
+
+## Docker Operations
+
+### 1. Local Development (Hot Reload)
+
+`docker-compose.yaml` is used **only for local development**: the `web` service (Next.js with _bind
+mounts_ and hot reload on port `3000`) and the `db` service (PostgreSQL with a persistent volume).
+
+- **Start (foreground):** `docker compose up --build`
+- **Start (detached):** `docker compose up -d`
+- **Restart a service:** `docker compose restart web`
+- **Stop everything:** `docker compose down` (use `down -v` to also remove the database volume)
+- **Password gate (optional):** set `BASIC_AUTH_USERNAME` and `BASIC_AUTH_PASSWORD` in `.env`, then
+  `docker compose --profile gate up --build` and open `http://localhost:8080`. This is the same
+  NGINX basic-auth gate that protects the hosted `develop` environment; `/health` and `/ready` stay
+  open.
+- **Follow logs:** `docker compose logs -f web`
+
+### 2. Running Commands Inside the Container
+
+```bash
+docker compose exec web npx prisma migrate deploy   # apply migrations
+docker compose exec web npm run db:seed             # seed sample data
+docker compose exec web npm test                    # run tests
+docker compose exec web sh                          # interactive shell (Alpine image)
+```
+
+### 3. Hosted Environments
+
+Hosted environments run on **Google Cloud Run** backed by **Neon Postgres**, without Docker Compose.
+The images are built by GitHub Actions and published on Docker Hub (`moliveda/shelfpix-web`,
+`moliveda/shelfpix-web-gate`). See [Environments and Deployment](#environments-and-deployment).
+
+## Database
+
+- Local database: the Compose `db` service (**PostgreSQL 18.7**, `postgres:18.7-alpine3.25`) with a
+  persistent `db-data` volume and a `pg_isready` healthcheck; `web` waits for it to be healthy. It
+  is bound to `127.0.0.1:5432` so host tools (Prisma Studio, tests) can connect using the
+  `DATABASE_URL` from `.env.example`.
+- PostgreSQL with schema managed by **Prisma Migrate** (`prisma/migrations`, version-controlled).
+- Tables: `users`, `sessions`, `products`, `orders`, `order_items`, `payments`, `payment_events`,
+  `webhook_events`. All monetary values are stored in **integer cents**.
+- Entity-relationship diagram: [`MASTERPLAN.md` §6.3](./MASTERPLAN.md#63-data-model).
+
+| Task                   | Command                     |
+| ---------------------- | --------------------------- |
+| Apply migrations       | `npx prisma migrate deploy` |
+| Create migration (dev) | `npx prisma migrate dev`    |
+| Seed sample data       | `npm run db:seed`           |
+| Open Prisma Studio     | `npx prisma studio`         |
+
+_Seed commands and sample admin credentials: to be confirmed in Phase 2._
+
+## Environment Variables
+
+Copy `.env.example` to `.env`. The `.env` file is **never** committed, and no secret is ever exposed
+to the browser (no secret variable uses the `NEXT_PUBLIC_` prefix). Variables are validated with Zod
+at startup; if any required variable is missing, the app fails fast and reports **which** key is
+missing (never its value).
+
+| Variable                      | Required | Default                                        | Description                                                 |
+| ----------------------------- | -------- | ---------------------------------------------- | ----------------------------------------------------------- |
+| `APP_ENV`                     | yes      | `local`                                        | `local`, `develop`, or `production`                         |
+| `NEXT_PUBLIC_SITE_URL`        | yes      | `http://localhost:3000`                        | Public canonical origin of the app                          |
+| `PORT`                        | no       | `3000`                                         | HTTP port                                                   |
+| `LOG_LEVEL`                   | no       | `info`                                         | Log level                                                   |
+| `DATABASE_URL`                | yes      | —                                              | PostgreSQL connection string (Compose overrides it to `db`) |
+| `DIRECT_DATABASE_URL`         | CI       | —                                              | Neon direct (non-pooled) URL used for migrations            |
+| `POSTGRES_USER`               | local    | `shelfpix`                                     | Local Compose database user                                 |
+| `POSTGRES_PASSWORD`           | local    | `shelfpix`                                     | Local Compose database password                             |
+| `POSTGRES_DB`                 | local    | `shelfpix`                                     | Local Compose database name                                 |
+| `DB_PORT`                     | no       | `5432`                                         | Host port for the database (`127.0.0.1`)                    |
+| `PAYMENT_GATEWAY`             | no       | `juntos-se-faz`                                | `juntos-se-faz` or `fake`                                   |
+| `JSF_API_BASE_URL`            | no       | `https://www.juntosefaz.com.br/gateway/api/v1` | Gateway base URL                                            |
+| `JSF_API_TOKEN`               | yes\*    | —                                              | Gateway Bearer token                                        |
+| `JSF_TIMEOUT_MS`              | no       | `8000`                                         | Timeout for gateway requests (ms)                           |
+| `PAYMENTS_SIMULATION_ENABLED` | no       | `true`                                         | Enables the sandbox simulation panel                        |
+| `WEBHOOK_SECRET`              | yes      | —                                              | Webhook HMAC signing secret                                 |
+| `SESSION_TTL_DAYS`            | no       | `7`                                            | Session lifetime in days                                    |
+| `AUTH_RATE_LIMIT_MAX`         | no       | `10`                                           | Login/sign-up attempts per window                           |
+| `AUTH_RATE_LIMIT_WINDOW_MS`   | no       | `600000`                                       | Rate-limit window duration (ms)                             |
+| `ADMIN_EMAIL`                 | seed     | —                                              | Admin email created by the seed script                      |
+| `ADMIN_PASSWORD`              | seed     | —                                              | Admin password (min. 12 characters)                         |
+| `BASIC_AUTH_USERNAME`         | gate     | —                                              | NGINX gate username                                         |
+| `BASIC_AUTH_PASSWORD`         | gate     | —                                              | NGINX gate password (max. 72 chars)                         |
+| `GATE_PORT`                   | no       | `8080`                                         | Host port of the local gate                                 |
+
+\* Required when `PAYMENT_GATEWAY=juntos-se-faz`.
+
+## Payment Gateway and Flow
+
+**Selected gateway: Juntos Se Faz — test environment (staging).**
+
+### Obtaining the Gateway Token
+
+1. Create an account at `https://www.juntosefaz.com.br/gateway/conta?tab=cadastro`.
+2. After account activation, copy the staging Bearer token.
+3. Set `JSF_API_TOKEN` in your `.env` file.
+
+_Cost: to be updated (no charges incurred so far)._
+
+### Front-End and Back-End Flow
+
+1. The customer checks out the cart; the UI sends `POST /api/v1/orders`. The server **recalculates
+   all prices** from the database and creates a `PENDING_PAYMENT` order.
+2. The UI calls `POST /api/v1/orders/{id}/payments` with an **`Idempotency-Key`** header. The
+   back-end calls `POST /payments` on the gateway (amount, `BRL`, order reference, `pix` method),
+   persists the `PENDING` payment, and returns the Pix code.
+3. The order page displays the Pix code and polls `GET /api/v1/payments/{id}` every few seconds
+   until a terminal status is reached.
+4. In the **Sandbox** panel, the customer approves, declines, expires, or cancels the payment. The
+   back-end validates the transition through the state machine, triggers the matching gateway action
+   (`/payments/{id}/approve`, `/decline`…), and updates the payment, order, and audit log **in a
+   single transaction**.
+5. An administrator can refund approved payments.
+
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant UI as UI
+    participant API as API /api/v1
+    participant DB as PostgreSQL
+    participant GW as Juntos Se Faz
+    C->>UI: Checks out cart
+    UI->>API: POST /orders
+    API->>DB: creates order (DB prices)
+    UI->>API: POST /orders/{id}/payments + Idempotency-Key
+    API->>GW: POST /payments (pix)
+    GW-->>API: 201 pending + pix_code
+    API->>DB: saves PENDING payment
+    API-->>UI: Pix code
+    loop until terminal status
+        UI->>API: GET /payments/{id}
+    end
+    C->>UI: Approve (sandbox)
+    UI->>API: POST /payments/{id}/simulate
+    API->>GW: POST /payments/{id}/approve
+    API->>DB: APPROVED + order PAID
+    API-->>UI: payment approved
+```
+
+### Payment States
+
+| Status      | Meaning            | Order status      |
+| ----------- | ------------------ | ----------------- |
+| `PENDING`   | Awaiting payment   | `PENDING_PAYMENT` |
+| `APPROVED`  | Paid               | `PAID`            |
+| `DECLINED`  | Declined           | `PAYMENT_FAILED`  |
+| `FAILED`    | Processing error   | `PAYMENT_FAILED`  |
+| `EXPIRED`   | Pix window expired | `PAYMENT_FAILED`  |
+| `CANCELLED` | Cancelled          | `CANCELLED`       |
+| `REFUNDED`  | Refunded           | `REFUNDED`        |
+
+### Why Our Database Is the Source of Truth
+
+The Juntos Se Faz staging environment is a **stateless simulator**: it does not persist payments,
+`GET /payments/:id` does not return historical status, actions do not check previous state, and
+neither webhooks nor idempotency are provided. Because of this, Shelfpix persists payment state in
+PostgreSQL, validates transitions before calling the gateway, and enforces idempotency locally. The
+webhook receiver (`POST /api/v1/webhooks/juntos-se-faz`, with HMAC verification and deduplication)
+is built and tested so the app is ready when the gateway emits real webhook events.
+
+## API Documentation (Swagger UI)
+
+- **Swagger UI:** `http://localhost:3000/en/api-docs` (or `/pt-BR/api-docs`)
+- **OpenAPI 3.1 (JSON):** `http://localhost:3000/api/v1/openapi.json`
+
+The specification is generated in English from the same Zod schemas that validate incoming requests
+and covers all endpoints, parameters, schemas, request/response examples, and HTTP status codes.
+
+### Testing the API via Swagger UI
+
+1. Open Swagger UI.
+2. Execute `POST /api/v1/auth/login` with the seeded admin account (or create an account via
+   `/auth/register`). The browser stores the session cookie automatically.
+3. Use **Try it out** on the remaining endpoints: `GET /products` → `POST /orders` →
+   `POST /orders/{id}/payments` → `POST /payments/{id}/simulate`.
+
+### cURL Example
+
+_To be added in Phase 7 with live examples._
+
+## Testing
+
+_Commands and results to be confirmed in Phase 8._
+
+| Type                      | Command                    | Notes                                         |
+| ------------------------- | -------------------------- | --------------------------------------------- |
+| Unit and component        | `npm test`                 | Vitest + React Testing Library                |
+| Coverage (80% gate)       | `npm run test:cov`         | Report written to `coverage/`                 |
+| Integration (routes + DB) | `npm run test:integration` | Requires the PostgreSQL service from Compose  |
+| End-to-end                | `npm run test:e2e`         | Playwright + axe; uses `PAYMENT_GATEWAY=fake` |
+
+## Scripts
+
+| Script                 | What it does                                              |
+| ---------------------- | --------------------------------------------------------- |
+| `npm run dev`          | Next.js dev server with hot reload (Turbopack)            |
+| `npm run build`        | Production build (`output: "standalone"`)                 |
+| `npm start`            | Serves the production build                               |
+| `npm run lint`         | ESLint with zero warnings allowed                         |
+| `npm run format`       | Formats the codebase with Prettier                        |
+| `npm run format:check` | Checks formatting without writing                         |
+| `npm run typecheck`    | Generates route types and runs `tsc --noEmit`             |
+| `npm test`             | Vitest unit and component tests                           |
+| `npm run test:watch`   | Vitest in watch mode                                      |
+| `npm run test:cov`     | Vitest with coverage (fails below 80%)                    |
+| `npm run test:e2e`     | Playwright end-to-end and axe tests on a production build |
+
+_Database scripts (`db:seed`) are added in Phase 2._
+
+## Environments and Deployment
+
+Only two hosted environments exist, to keep cost low. Both scale to zero, so the first request after
+a quiet period takes a few seconds (cold start).
+
+| Environment  | Branch    | Runtime                                                                             | URL                                                             |
+| ------------ | --------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `local`      | any       | Docker Compose                                                                      | `http://localhost:3000`                                         |
+| `develop`    | `develop` | Cloud Run `shelfpix-web-develop` + Neon, behind the basic-auth gate (never indexed) | `https://shelfpix-web-develop-142167472193.us-central1.run.app` |
+| `production` | `main`    | Cloud Run `shelfpix-web-production` + Neon                                          | `https://shelfpix.moliveda.dev`                                 |
+
+**Pipeline (`.github/workflows/`).**
+
+- `ci.yml` checks every pull request to `develop` and `main`: formatting, linting, type checking,
+  tests with the 80% coverage gate, dependency audit, Docker build and smoke test, and Playwright.
+  `CI passed` is the single required check. Pull requests never deploy.
+- After `CI passed` on a **push** to `develop` or `main`, the reusable `build-push-deploy.yml`
+  authenticates to Google Cloud with Workload Identity Federation (no stored keys), builds the image
+  for that environment, pushes it to Docker Hub, runs `prisma migrate deploy` against the
+  environment's Neon database, deploys to Cloud Run by image digest, and smoke-tests the result.
+- On `main`, `deploy-production.yml` also requires a new `package.json` version and, once the smoke
+  test passes, creates the `v<version>` tag and its GitHub Release. Merging `release/1.0.0` into
+  `main` therefore publishes `v1.0.0`.
+
+**One-time setup (owner).**
+
+1. Run `scripts/gcp-setup.sh develop` and `scripts/gcp-setup.sh production`. The idempotent script
+   enables the APIs, creates the `shelfpix-web-runtime` service account, and lets this repository
+   impersonate the existing `cicd-deployer-*` service account. It prints the GitHub variables to
+   set.
+2. In GitHub, add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (Docker Hub
+   access token with read/write scope), and create the Environments `develop` (branch `develop`) and
+   `production` (branch `main`) with the variables `GCP_PROJECT_ID`, `GCP_REGION`,
+   `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT` and the secrets `DATABASE_URL`,
+   `DIRECT_DATABASE_URL`, `JSF_API_TOKEN`, `WEBHOOK_SECRET` (plus `BASIC_AUTH_USERNAME` and
+   `BASIC_AUTH_PASSWORD` on `develop`).
+3. After the first production deploy, run `scripts/gcp-setup.sh production` again to map
+   `shelfpix.moliveda.dev`, and add the DNS records it prints.
+
+Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline).
+
+## Security
+
+- Server-only secrets: `.env` locally (excluded from Git), GitHub Environment secrets injected into
+  Cloud Run at deploy time; GitHub Actions reaches Google Cloud through Workload Identity
+  Federation, with no stored service account keys.
+- Passwords hashed with argon2id; sessions use a random token, SHA-256 hash in the database, and
+  `httpOnly` + `SameSite=Lax` cookies.
+- `Origin` header validation on state-mutating requests; server-side authorization by resource owner
+  and role.
+- Zod validation on both front-end and back-end; order prices are always recalculated on the server.
+- Rate limiting on authentication and payment creation endpoints.
+- Security headers (CSP, HSTS, `X-Frame-Options`…); non-root container users.
+- NGINX basic-auth gate in front of non-production deployments (never indexed by search engines).
+- Structured JSON logs with no passwords, tokens, cookies, or personal data.
+
+## Decisions and Known Limitations
+
+_To be expanded throughout development._ Initial owner decisions are recorded in
+[`MASTERPLAN.md` §3](./MASTERPLAN.md#3-owner-decisions).
+
+### Why Next.js Instead of a Separate Express API
+
+I chose to build the back-end as **Next.js route handlers** (`src/app/api/v1`) inside the same app
+as the UI, rather than as a separate Express service. The main reason is **development time**: the
+challenge has a two-day window, and a single app removes a whole category of setup and maintenance
+work without lowering the quality bar of the API.
+
+- **One project instead of two**: one `package.json`, one TypeScript/ESLint/Prettier/Vitest setup,
+  one Dockerfile, one CI pipeline, and one deployed service.
+- **Shared schemas and types**: the same Zod schemas validate forms, validate API requests, and
+  generate the OpenAPI document, so the front-end and back-end cannot drift apart.
+- **No CORS or cross-origin cookie setup**: UI and API share an origin, so the `httpOnly` session
+  cookie works with `SameSite=Lax` out of the box.
+- **Still a real, separable back-end**: a versioned REST API documented in Swagger UI, with thin
+  route handlers over services and repositories that do not depend on Next.js. Moving them behind an
+  Express server later would only replace the route handlers.
+
+Trade-offs accepted: UI and API scale and deploy together, and long-running jobs or WebSockets would
+need a separate worker (none are needed; payment status uses polling). Details in
+[`MASTERPLAN.md` §6.9](./MASTERPLAN.md#69-why-nextjs-route-handlers-instead-of-a-separate-express-api).
+
+### Design System: Origin UI
+
+The interface is built with **[Origin UI](https://github.com/M-oliveda/origin-ui_web)**, my own
+design system: shadcn/ui components in the `base-nova` style on top of **`@base-ui/react`**,
+documented with live previews, design tokens (brand palette, semantic colors, typography, radius),
+and a machine-readable `design-spec.md`. Like shadcn/ui, it is copy-owned: Shelfpix copies only the
+components its screens need into `src/components/ui/` and the tokens into `globals.css`, so there is
+no runtime dependency on the design system repository. Reusing it keeps the UI consistent and
+accessible while spending the challenge time on the payment flow.
+
+### Why English Is the Default Language
+
+I chose **English as the default language across the entire project** — repository documentation
+(`README.md`, `MASTERPLAN.md`, `AGENTS.md`), OpenAPI/Swagger descriptions, seeded e-book catalog
+content, source code, commit messages, UI/API routes, API error messages, and the default UI locale
+(`en`), while keeping **Brazilian Portuguese (`pt-BR`)** fully supported as a secondary UI locale.
+
+Key reasons for this decision:
+
+- **International engineering standard.** English is the universal language of software engineering,
+  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix-web` is a public
+  product repository, authoring documentation and specifications in English makes the codebase
+  immediately readable to any engineer or reviewer worldwide.
+- **End-to-end consistency.** Code, Git history, routes, API error codes and messages, OpenAPI
+  schemas, seeded catalog data, repository docs, and the default UI all share one language, with
+  `messages/en.json` as the single reference file for UI translation keys.
+- **Global product readiness.** A digital e-book store has no physical borders. Defaulting to
+  English gives the most widely understood fallback for visitors using unsupported browser locales
+  and keeps the architecture ready for future languages without refactoring routes or message keys.
+- **Seamless experience for Brazilian evaluators and users.** Defaulting to English only applies
+  when no supported preference is present: `/` checks the locale cookie first and the
+  `Accept-Language` header second, so Portuguese-speaking browsers land on `/pt-BR/...`
+  automatically, and a language switcher is always visible in the header.
+
+Accepted trade-offs:
+
+- **Pix** and **BRL (`R$`)** are Brazilian concepts and remain untranslated in English copy.
+
+Further details are documented in
+[`MASTERPLAN.md` §6.8](./MASTERPLAN.md#68-why-english-is-the-default-language).
+
+## Use of Artificial Intelligence
+
+AI assistance is permitted by the challenge brief and is documented transparently below.
+
+### How I Approach AI-Assisted Development
+
+I treat the AI as a pair programmer that works inside rules I write first, in this order:
+
+1. **`MASTERPLAN.md` first.** Before any code, I write the project blueprint: objective and
+   evaluation targets, scope, owner decisions (D1–D15), architecture, API contract, data model,
+   security, testing plan, and the phase-by-phase task list, including the planned atomic commit for
+   each setup step. It is the source of truth for _what_ to build, in what order, and why.
+2. **Then `AGENTS.md`, with `CLAUDE.md` as a symlink to it.** `AGENTS.md` is the single instruction
+   file for every AI agent (Claude Code, Codex, Cursor, Copilot…): how to start a session, the
+   architecture rules, code conventions, Git workflow, quality gates, and the Definition of Done.
+   `CLAUDE.md` is a symbolic link to it, so Claude Code reads the same rules as other agents and the
+   instructions can never drift apart.
+3. **Then guardrails in `.claude/settings.json`.** Claude Code permissions mirror `AGENTS.md`:
+   read-only and quality-gate commands are allowed, Git writes, dependency installs, migrations, and
+   cloud commands always ask first, and reading secrets, force pushes, hook bypasses, and
+   destructive resets are denied.
+4. **Then work in small, verified steps.** Each task is sized and planned against the MASTERPLAN,
+   library APIs are checked in current documentation, every change passes the hooks and tests, and I
+   review and confirm every commit myself; the AI never commits or pushes on its own.
+
+### Tools and Stages
+
+| Tool                    | Stage                       | Usage                                                                                                                                                 |
+| ----------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code (Anthropic) | Planning and documentation  | Reading the brief, researching payment gateway docs, drafting `MASTERPLAN.md`, `README.md`, and `AGENTS.md`.                                          |
+| Cursor AI               | Documentation & i18n policy | Translating all planning/repository docs to English and aligning Decision D7 across `MASTERPLAN.md`, `README.md`, and `AGENTS.md`.                    |
+| Claude Code (Anthropic) | Repository setup            | Cleaning the Phase 1 tooling, adopting the Origin UI design system, Docker/Compose (PostgreSQL, NGINX gate), CI, and `.claude/settings.json`.         |
+| Claude Code (Anthropic) | Deployment pipeline         | Deploy workflows and `scripts/gcp-setup.sh`, adapted from my earlier Cloud Run pipeline after read-only `gcloud` inspection of the existing projects. |
+| _To be filled_          | Implementation              | _To be filled across phases._                                                                                                                         |
+
+### Features or Snippets Developed with AI Assistance
+
+_To be filled across phases._
+
+### How Code Was Reviewed, Validated, and Tested
+
+_To be filled in Phase 10._ Guiding principles from day one:
+
+- Every scope, architecture, and technology decision was made by the author; AI proposed options.
+- Every change passes Git hooks (lint, formatting, typecheck), automated tests, and manual review
+  before committing.
+- Library APIs are verified against official documentation for the installed versions.
+
+## Git and Commits
+
+- **GitFlow**: `main` (releases), `develop` (integration), `feature/*`, `release/*`, `hotfix/*`.
+- **Conventional Commits + gitmoji**, enforced by a Git hook:
+  `feat(payments): :sparkles: add payment endpoint`, `fix: :bug: validate payment amount`,
+  `docs: :memo: update setup instructions`.
+- Semantic Versioning; final submission is tag `v1.0.0`.
+
+## License
+
+Licensed under the **GNU Affero General Public License v3.0** — see [`LICENSE`](./LICENSE).
