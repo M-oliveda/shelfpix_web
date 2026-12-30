@@ -24,9 +24,27 @@ env:
 
 jobs:
   quality:
-    name: Format, lint, typecheck, unit tests
+    name: Format, lint, typecheck, unit and integration tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Real PostgreSQL for integration tests and the app (MASTERPLAN §11.2); same image as Compose.
+    services:
+      postgres:
+        image: postgres:18.7-alpine3.25
+        env:
+          POSTGRES_USER: shelfpix
+          POSTGRES_PASSWORD: shelfpix
+          POSTGRES_DB: shelfpix
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U shelfpix -d shelfpix"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # CI-only throwaway credentials. Integration tests derive `shelfpix_test` from this URL.
+      DATABASE_URL: postgresql://shelfpix:shelfpix@localhost:5432/shelfpix?schema=public
     steps:
       - uses: actions/checkout@v7
 
@@ -78,6 +96,24 @@ jobs:
     needs: quality
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Real PostgreSQL for integration tests and the app (MASTERPLAN §11.2); same image as Compose.
+    services:
+      postgres:
+        image: postgres:18.7-alpine3.25
+        env:
+          POSTGRES_USER: shelfpix
+          POSTGRES_PASSWORD: shelfpix
+          POSTGRES_DB: shelfpix
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U shelfpix -d shelfpix"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # CI-only throwaway credentials. Integration tests derive `shelfpix_test` from this URL.
+      DATABASE_URL: postgresql://shelfpix:shelfpix@localhost:5432/shelfpix?schema=public
     steps:
       - uses: actions/checkout@v7
 
@@ -96,6 +132,9 @@ jobs:
           key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts') }}
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Apply database migrations
+        run: npm run db:deploy
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -129,10 +168,13 @@ jobs:
         run: docker build --target gate --tag shelfpix-web-gate:ci .
 
       # The e2e job tests `next start`; this proves the real artifact (standalone, non-root) boots.
+      # No database here: the placeholder URL only satisfies env validation, and /health never
+      # touches the database (the client connects lazily).
       - name: Smoke test app container
         run: |
           docker run --detach --name app --publish 3000:3000 \
             --env APP_ENV=local --env NEXT_PUBLIC_SITE_URL=http://localhost:3000 \
+            --env DATABASE_URL=postgresql://unused:unused@127.0.0.1:5432/unused \
             shelfpix-web:ci
           for _ in $(seq 1 30); do
             if curl --fail --silent --show-error http://localhost:3000/health; then

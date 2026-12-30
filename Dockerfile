@@ -37,7 +37,9 @@ COPY . .
 
 EXPOSE 3000
 
-CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+# Compose bind-mounts ./src over the image, hiding any client generated at build time, so the
+# Prisma Client is generated at start-up (a few hundred ms) into the mounted src/generated.
+CMD ["sh", "-c", "npx prisma generate && exec npm run dev -- --hostname 0.0.0.0 --port 3000"]
 
 # ──────────────────────────────────────────────
 # Stage 4 — build the application
@@ -47,13 +49,18 @@ FROM base AS builder
 # NEXT_PUBLIC_* values are inlined into the client bundle at build time.
 ARG APP_ENV=local
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
+# `next build` runs instrumentation (env validation) in its workers, so DATABASE_URL must parse.
+# Placeholder only: the build never connects (the Prisma client is created lazily), and this
+# stage's ENV does not reach the `app` image; Cloud Run injects the real URL at run time.
 ENV APP_ENV=${APP_ENV} \
-    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+    NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
+    DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npm run build
+# `npm ci --ignore-scripts` skipped the postinstall hook; the build needs the generated client.
+RUN npx prisma generate && npm run build
 
 # ──────────────────────────────────────────────
 # Stage 5 — minimal production runtime

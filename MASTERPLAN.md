@@ -232,7 +232,7 @@ Rules:
 ├── prisma/
 │   ├── schema.prisma
 │   ├── migrations/
-│   └── seed.ts                       # sample e-books (in English) + admin user (ADMIN_EMAIL/ADMIN_PASSWORD)
+│   └── seed.mts                      # `prisma db seed` entry → src/server/seed (catalog + admin user)
 ├── messages/
 │   ├── en.json                       # UI copy (default, reference for all keys)
 │   └── pt-BR.json                    # Brazilian Portuguese UI copy
@@ -260,7 +260,9 @@ Rules:
 │   │   │                             # state-machine.ts, status-map.ts, webhook-signature.ts
 │   │   ├── auth/                     # password.ts, session.ts, guards.ts
 │   │   ├── http/                     # route wrapper, error → HTTP, origin check, idempotency header
-│   │   └── db.ts                     # Prisma Client singleton
+│   │   ├── seed/                     # sample catalog + idempotent seedDatabase()
+│   │   └── db.ts                     # Prisma Client singleton (pg driver adapter)
+│   ├── generated/prisma/             # Prisma Client output (git-ignored, `prisma generate`)
 │   ├── schemas/                      # shared Zod schemas (UI, routes, OpenAPI)
 │   ├── openapi/                      # zod-to-openapi registry and document generator
 │   ├── components/
@@ -373,8 +375,12 @@ erDiagram
 
 Indexes: `orders (user_id, created_at desc)`, `orders (status)`, `payments (order_id)`,
 `payments (status, created_at desc)`, `payment_events (payment_id, created_at)`,
-`sessions (expires_at)`. Composite unique key `payments (idempotency_key, user_id)` via a
-denormalized `user_id` column or partial index (decided in Phase 2).
+`sessions (expires_at)`. Composite unique key `payments (user_id, idempotency_key)` through a
+**denormalized `payments.user_id`** column (decided in Phase 2: Prisma models it as a plain
+`@@unique`, while a partial index would live outside the schema). `provider_payment_id` is nullable
+(known only after the gateway answers), and `order_items (order_id, product_id)` is unique. `CHECK`
+constraints in the initial migration keep `price_cents`, `pages`, `total_cents`, `unit_price_cents`,
+`quantity`, and `amount_cents` positive.
 
 ### 6.4 Payment State Machine
 
@@ -666,9 +672,9 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
 
 1. `ci.yml` on every PR to `develop`/`main` and on pushes to `main`, `develop`, `release/**`,
    `hotfix/**`: Prettier, ESLint, `tsc`, Vitest with ≥ 80% coverage, `npm audit --omit=dev`, Docker
-   build + `/health` smoke test, Playwright (Chromium). A PostgreSQL service container joins the
-   test job with the route tests (Phase 2). The aggregate `CI passed` job is the single required
-   status check. Pull requests never deploy.
+   build + `/health` smoke test, Playwright (Chromium). A PostgreSQL 18 service container backs the
+   integration tests (quality job) and the e2e job, which applies migrations first. The aggregate
+   `CI passed` job is the single required status check. Pull requests never deploy.
 2. After `CI passed`, a **push** to `develop` calls `deploy-develop.yml` and a push to `main` calls
    `deploy-production.yml`. Both use the reusable `build-push-deploy.yml`, which:
    1. authenticates to GCP through **Workload Identity Federation** (no static keys) and to Docker
@@ -678,7 +684,7 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
       pushes them to Docker Hub (D16) as `moliveda/shelfpix-web:<env>-<sha>` (+ moving `<env>`) and
       `moliveda/shelfpix-web-gate:<sha>` (+ `latest`);
    3. runs `prisma migrate deploy` against the environment's Neon database (`DIRECT_DATABASE_URL`,
-      falling back to `DATABASE_URL`); skipped until `prisma/schema.prisma` exists (Phase 2);
+      falling back to `DATABASE_URL`), active since Phase 2 added `prisma/schema.prisma`;
    4. `gcloud run deploy` by **image digest** with the runtime service account
       `shelfpix-web-runtime` (no project roles); env vars and secrets (D17) go through a temporary
       `--env-vars-file`, never the command line; `develop` adds the `gate` sidecar;
@@ -865,19 +871,33 @@ holds only the initial docs and license commits. Exit-criterion check from a fre
 
 ### Phase 2 — Data Layer
 
-- [ ] Prisma: `schema.prisma` (§6.3), enums, indexes, `snake_case` `@@map`; initial migration.
-- [ ] `/ready` checks the database connection (503 when unreachable) with tests.
-- [ ] `server/db.ts` (singleton) and repositories (user, session, product, order, payment).
-- [ ] `prisma/seed.ts`: ~8 English e-books with local covers, admin user from `ADMIN_EMAIL`/
-      `ADMIN_PASSWORD`; `db:seed` script.
-- [ ] Integration testing infrastructure (test DB, cleanup between tests, factories).
+Status (2026-12-30): delivered on `feature/data-layer`. Prisma is pinned to **7.10.1** across
+`prisma`, `@prisma/client`, and `@prisma/adapter-pg`: the CLI's 8.0.1 has no matching client or
+adapter. Scoped npm `overrides` (`effect`, `mysql2`, `cross-spawn`) clear the advisories that the
+Prisma CLI's dependencies brought into `npm audit --omit=dev`. `password.ts` (argon2id) moved here
+from Phase 3 because the seed hashes the admin password. Added dependencies: `server-only` (required
+by §6.1) and `tsx` (dev; runs the seed with the `@/*` aliases).
+
+- [x] Prisma: `schema.prisma` (§6.3), enums, indexes, `snake_case` `@@map`; initial migration. Done:
+      `20261230175334_init` plus `CHECK` constraints; idempotency via `payments.user_id`.
+- [x] `/ready` checks the database connection (503 when unreachable) with tests. Done:
+      `health.service.ts` (`SELECT 1` with a 2 s timeout, logs only the error name); verified live
+      in Docker (200 → 503 with `db` stopped → 200).
+- [x] `server/db.ts` (singleton) and repositories (user, session, product, order, payment). Done:
+      plus `health.repository.ts`; payments use compare-and-set `transitionPaymentStatus`.
+- [x] `prisma/seed.mts`: 8 English e-books with generated SVG covers (`public/covers/`), admin user
+      from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (≥ 12 characters, both or neither); `db:seed` script.
+- [x] Integration testing infrastructure (test DB, cleanup between tests, factories). Done: Vitest
+      `unit`/`integration` projects, `<db>_test` database guarded by name, `TRUNCATE` before each
+      test, `src/test/factories.ts`; Postgres service in `ci.yml`.
 - **Exit criterion:** `docker compose exec web npx prisma migrate deploy && npm run db:seed`
-  succeeds on an empty database and is idempotent on repeat runs.
+  succeeds on an empty database and is idempotent on repeat runs. Verified 2026-12-30 in Docker on a
+  scratch database: two seed runs left 8 products with identical ids and prices and 1 admin.
 
 ### Phase 3 — Authentication
 
-- [ ] `password.ts` (argon2id), `session.ts` (create, validate, revoke), `requireUser` and
-      `requireRole("ADMIN")` guards, `Origin` check.
+- [ ] `password.ts` (argon2id, done in Phase 2), `session.ts` (create, validate, revoke),
+      `requireUser` and `requireRole("ADMIN")` guards, `Origin` check.
 - [ ] Routes `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me` with rate limiting and
       tests (400/401/409/429).
 - [ ] Sign-up and sign-in screens (RHF + Zod), post-login redirect, user menu.

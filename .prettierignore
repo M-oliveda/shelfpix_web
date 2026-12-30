@@ -57,5 +57,6 @@ Thumbs.db
 CLAUDE.md
 
 # Generated
+src/generated/
 next-env.d.ts
 tsconfig.tsbuildinfo

@@ -1,0 +1,200 @@
+// Shelfpix data model (MASTERPLAN §6.3).
+// Conventions: PascalCase models mapped to plural snake_case tables, camelCase fields mapped to
+// snake_case columns, UUID primary keys, money in integer cents, timestamps with time zone.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PAYMENT_FAILED
+  CANCELLED
+  REFUNDED
+
+  @@map("order_status")
+}
+
+enum PaymentProvider {
+  JUNTOS_SE_FAZ
+
+  @@map("payment_provider")
+}
+
+enum PaymentMethod {
+  PIX
+
+  @@map("payment_method")
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+
+  @@map("payment_status")
+}
+
+enum PaymentEventSource {
+  GATEWAY
+  SIMULATION
+  WEBHOOK
+  ADMIN
+
+  @@map("payment_event_source")
+}
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  name         String
+  /// Stored lowercased by the auth service so uniqueness is case-insensitive.
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(CUSTOMER)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions Session[]
+  orders   Order[]
+  payments Payment[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// SHA-256 of the opaque session token; the token itself is never stored.
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Product {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  slug        String   @unique
+  title       String
+  author      String
+  description String   @db.Text
+  /// CHECK (price_cents > 0) is added in the migration SQL.
+  priceCents  Int      @map("price_cents")
+  coverUrl    String   @map("cover_url")
+  pages       Int
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  orderItems OrderItem[]
+
+  @@index([isActive, title])
+  @@map("products")
+}
+
+model Order {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  userId     String      @map("user_id") @db.Uuid
+  status     OrderStatus @default(PENDING_PAYMENT)
+  totalCents Int         @map("total_cents")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String @id @default(uuid(7)) @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
+  productId      String @map("product_id") @db.Uuid
+  /// Price frozen at checkout so later catalog changes never alter past orders.
+  unitPriceCents Int    @map("unit_price_cents")
+  /// CHECK (quantity > 0) is added in the migration SQL.
+  quantity       Int    @default(1)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, productId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Payment {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  orderId           String          @map("order_id") @db.Uuid
+  /// Denormalized from the order so the idempotency key is unique per user (MASTERPLAN §6.3).
+  userId            String          @map("user_id") @db.Uuid
+  provider          PaymentProvider @default(JUNTOS_SE_FAZ)
+  /// Known only after the gateway answers, hence nullable.
+  providerPaymentId String?         @unique @map("provider_payment_id")
+  method            PaymentMethod   @default(PIX)
+  status            PaymentStatus   @default(PENDING)
+  amountCents       Int             @map("amount_cents")
+  pixCode           String?         @map("pix_code") @db.Text
+  idempotencyKey    String          @map("idempotency_key")
+  failureReason     String?         @map("failure_reason")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order  Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  events PaymentEvent[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([orderId])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("payments")
+}
+
+model PaymentEvent {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  paymentId     String             @map("payment_id") @db.Uuid
+  /// Null for the creation event.
+  fromStatus    PaymentStatus?     @map("from_status")
+  toStatus      PaymentStatus      @map("to_status")
+  source        PaymentEventSource
+  correlationId String?            @map("correlation_id")
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@map("payment_events")
+}
+
+model WebhookEvent {
+  /// Provider event id; the primary key deduplicates redeliveries.
+  eventId     String   @id @map("event_id")
+  payload     Json     @db.JsonB
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@map("webhook_events")
+}

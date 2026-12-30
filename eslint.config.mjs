@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
         "out/**",
         "build/**",
         "next-env.d.ts",
+        // Prisma Client output (`prisma generate`), never hand-edited.
+        "src/generated/**",
         // Generated test reports: linting them fails the zero-warning gate after a local test run.
         "coverage/**",
         "playwright-report/**",

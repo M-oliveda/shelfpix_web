@@ -19,6 +19,8 @@
 **/.swc
 **/.turbo
 **/*.tsbuildinfo
+# Prisma Client is regenerated inside the image from prisma/schema.prisma
+src/generated
 next-env.d.ts
 
 # Secrets
