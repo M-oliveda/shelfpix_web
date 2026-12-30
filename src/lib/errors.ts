@@ -129,3 +129,62 @@ export class RateLimitError extends DomainError {
         this.retryAfterSeconds = retryAfterSeconds;
     }
 }
+
+/**
+ * A payment status change the state machine does not allow (MASTERPLAN §6.4), or one that lost a
+ * race to a concurrent change. `details` carries the two statuses.
+ */
+export class InvalidTransitionError extends ConflictError {
+    override name: string = "InvalidTransitionError";
+
+    readonly details: { from: string; to: string };
+
+    constructor(from: string, to: string) {
+        super("PAYMENT_INVALID_TRANSITION", `Payment cannot transition from ${from} to ${to}.`);
+        this.details = { from, to };
+    }
+}
+
+/** Optional details of a gateway failure. */
+export type GatewayErrorOptions = {
+    code?: string;
+    message?: string;
+    /** HTTP status the gateway answered with, when it answered at all. */
+    upstreamStatus?: number;
+};
+
+/** The payment gateway answered with an error or a response we cannot use (502). */
+export class GatewayError extends DomainError {
+    override name: string = "GatewayError";
+
+    /** HTTP status the gateway answered with; null for an unusable 2xx body. */
+    readonly upstreamStatus: number | null;
+
+    constructor({
+        message = "The payment gateway returned an unexpected error.",
+        upstreamStatus,
+    }: Omit<GatewayErrorOptions, "code"> = {}) {
+        super("GATEWAY_ERROR", message);
+        this.upstreamStatus = upstreamStatus ?? null;
+    }
+}
+
+/**
+ * The payment gateway cannot be used right now (503): unreachable, timed out, rate-limited,
+ * rejecting our credentials, or not configured at all (`GATEWAY_NOT_CONFIGURED`).
+ */
+export class GatewayUnavailableError extends DomainError {
+    override name: string = "GatewayUnavailableError";
+
+    /** HTTP status the gateway answered with; null when it never answered. */
+    readonly upstreamStatus: number | null;
+
+    constructor({
+        code = "GATEWAY_UNAVAILABLE",
+        message = "The payment gateway is unavailable. Try again shortly.",
+        upstreamStatus,
+    }: GatewayErrorOptions = {}) {
+        super(code, message);
+        this.upstreamStatus = upstreamStatus ?? null;
+    }
+}

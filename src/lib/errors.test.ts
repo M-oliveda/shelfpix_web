@@ -3,7 +3,10 @@ import {
     ConflictError,
     DomainError,
     ForbiddenError,
+    GatewayError,
+    GatewayUnavailableError,
     InvalidCredentialsError,
+    InvalidTransitionError,
     MalformedJsonError,
     NotFoundError,
     PayloadTooLargeError,
@@ -94,5 +97,38 @@ describe("UnprocessableError", () => {
         expect(
             new UnprocessableError("PRODUCT_UNAVAILABLE", "Gone.", { productIds: ["p1"] }),
         ).toMatchObject({ details: { productIds: ["p1"] } });
+    });
+});
+
+describe("payment errors", () => {
+    it("names both statuses of an invalid transition and is a conflict", () => {
+        const error = new InvalidTransitionError("APPROVED", "DECLINED");
+
+        expect(error).toBeInstanceOf(ConflictError);
+        expect(error.name).toBe("InvalidTransitionError");
+        expect(error.code).toBe("PAYMENT_INVALID_TRANSITION");
+        expect(error.details).toEqual({ from: "APPROVED", to: "DECLINED" });
+    });
+
+    it("keeps the upstream status of gateway failures", () => {
+        const failure = new GatewayError({ message: "Bad answer.", upstreamStatus: 422 });
+        const outage = new GatewayUnavailableError({
+            code: "GATEWAY_NOT_CONFIGURED",
+            message: "No token.",
+        });
+
+        expect(failure).toMatchObject({
+            name: "GatewayError",
+            code: "GATEWAY_ERROR",
+            message: "Bad answer.",
+            upstreamStatus: 422,
+        });
+        expect(new GatewayError().upstreamStatus).toBeNull();
+        expect(outage).toMatchObject({
+            name: "GatewayUnavailableError",
+            code: "GATEWAY_NOT_CONFIGURED",
+            upstreamStatus: null,
+        });
+        expect(new GatewayUnavailableError().code).toBe("GATEWAY_UNAVAILABLE");
     });
 });
