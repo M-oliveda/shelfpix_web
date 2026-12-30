@@ -79,7 +79,8 @@
     "passwordRequired": "Enter your password.",
     "newPasswordRequired": "Enter a password.",
     "passwordTooShort": "Use at least {passwordMin} characters.",
-    "passwordTooLong": "Use at most {passwordMax} characters."
+    "passwordTooLong": "Use at most {passwordMax} characters.",
+    "searchTooLong": "Use at most {searchMax} characters."
   },
   "errors": {
     "UNEXPECTED": "Something went wrong on our side. Try again in a moment.",

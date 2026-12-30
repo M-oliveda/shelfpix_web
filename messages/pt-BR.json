@@ -79,7 +79,8 @@
     "passwordRequired": "Informe sua senha.",
     "newPasswordRequired": "Crie uma senha.",
     "passwordTooShort": "Use pelo menos {passwordMin} caracteres.",
-    "passwordTooLong": "Use no máximo {passwordMax} caracteres."
+    "passwordTooLong": "Use no máximo {passwordMax} caracteres.",
+    "searchTooLong": "Use no máximo {searchMax} caracteres."
   },
   "errors": {
     "UNEXPECTED": "Algo deu errado do nosso lado. Tente de novo em instantes.",
