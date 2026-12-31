@@ -5,12 +5,15 @@ import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { BookCover } from "@/components/catalog/book-cover";
+import { OrderPayment } from "@/components/payments/order-payment";
 import { Card, CardContent } from "@/components/ui/card";
 import { redirect } from "@/i18n/navigation";
+import { getEnv } from "@/lib/env";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { orderIdSchema } from "@/schemas/order";
 import { getCurrentUser } from "@/server/auth/guards";
+import { toOrderDto } from "@/server/http/order-dto";
 import type { OrderDetail as OrderDetailView } from "@/server/repositories/order.repository";
 import { getOrderForUser } from "@/server/services/order.service";
 
@@ -34,7 +37,7 @@ async function findVisibleOrder(
 }
 
 /**
- * The order page body: status, items and total. Visitors without a session go to sign-in and
+ * The order page body: Pix payment, items, status and total. Visitors without a session go to sign-in and
  * come back here. Reads the session cookie and the database, so it renders behind Suspense.
  */
 export async function OrderDetail({
@@ -56,30 +59,37 @@ export async function OrderDetail({
 
     return (
         <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-            <section aria-labelledby="order-items">
-                <h2 id="order-items" className="text-lg font-semibold">
-                    {t("itemsLabel")}
-                </h2>
-                <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
-                    {order.items.map((item) => (
-                        <li key={item.id} className="flex items-center gap-4 p-4">
-                            <BookCover src={item.product.coverUrl} className="w-12 shrink-0" />
-                            <div className="min-w-0 flex-1">
-                                <p className="font-medium">{item.product.title}</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {t("lineQuantity", {
-                                        count: item.quantity,
-                                        price: formatPrice(item.unitPriceCents, locale),
-                                    })}
-                                </p>
-                            </div>
-                            <span className="font-semibold tabular-nums">
-                                {formatPrice(item.unitPriceCents * item.quantity, locale)}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            </section>
+            <div className="flex min-w-0 flex-col gap-8">
+                <OrderPayment
+                    initialOrder={toOrderDto(order)}
+                    isOwner={order.userId === user.id}
+                    isSimulationEnabled={getEnv().PAYMENTS_SIMULATION_ENABLED}
+                />
+                <section aria-labelledby="order-items">
+                    <h2 id="order-items" className="text-lg font-semibold">
+                        {t("itemsLabel")}
+                    </h2>
+                    <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
+                        {order.items.map((item) => (
+                            <li key={item.id} className="flex items-center gap-4 p-4">
+                                <BookCover src={item.product.coverUrl} className="w-12 shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-medium">{item.product.title}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {t("lineQuantity", {
+                                            count: item.quantity,
+                                            price: formatPrice(item.unitPriceCents, locale),
+                                        })}
+                                    </p>
+                                </div>
+                                <span className="font-semibold tabular-nums">
+                                    {formatPrice(item.unitPriceCents * item.quantity, locale)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            </div>
             <Card className="h-fit">
                 <CardContent className="flex flex-col gap-4">
                     <p className="text-sm text-muted-foreground">
@@ -98,11 +108,6 @@ export async function OrderDetail({
                             {formatPrice(order.totalCents, locale)}
                         </span>
                     </p>
-                    {order.status === "PENDING_PAYMENT" && (
-                        <p role="status" className="rounded-lg bg-muted p-3 text-sm">
-                            {t("awaitingPayment")}
-                        </p>
-                    )}
                 </CardContent>
             </Card>
         </div>

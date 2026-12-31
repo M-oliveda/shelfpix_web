@@ -966,18 +966,41 @@ before Playwright.
 
 ### Phase 5 — Payment Integration
 
-- [ ] `IPaymentGateway`, `JuntosSeFazClient` (timeout, retry, error mapping), and
-      `FakePaymentGateway`; contract tests with MSW.
-- [ ] `state-machine.ts`, `status-map.ts` with tests for all transitions.
-- [ ] `PaymentService`: idempotent creation, simulation, refund, events recorded in the same
-      transaction.
-- [ ] Routes `POST /orders/{id}/payments`, `GET /payments/{id}`, `POST /payments/{id}/simulate`,
-      `POST /payments/{id}/refund` with tests.
-- [ ] Order page: Pix code with copy button, polled status (`role="status"`), sandbox panel, event
-      timeline, retry after failure, demo download link once paid.
-- [ ] Validate the full flow against the real staging gateway using the owner's token.
+Status (2026-12-30): back-end merged in PR #7 (`feature/complete-phase-5`); order page on
+`feature/order-payment-ui`. Owner choices for this phase: payment starts from an explicit **"Pay
+with Pix"** button (a page load never creates a charge), and paid orders link every book to **one
+static sample PDF** (`public/demo/shelfpix-sample.pdf`). No dependencies added. Order payloads now
+type payment and event statuses and event sources as enums. Origin UI's `success` badge measured
+2.35:1 on its tint, so the `PAID` order badge writes its text in the foreground colour (same
+approach as the focus outline, §6.6). Playwright runs with `PAYMENT_GATEWAY=fake`.
+
+- [x] `IPaymentGateway`, `JuntosSeFazClient` (timeout, retry, error mapping), and
+      `FakePaymentGateway`; contract tests with MSW. Done: in `f3961d0` and `4f98842` (PR #7).
+- [x] `state-machine.ts`, `status-map.ts` with tests for all transitions. Done: in `7b08028`.
+- [x] `PaymentService`: idempotent creation, simulation, refund, events recorded in the same
+      transaction. Done: in `644719a`, with integration tests against PostgreSQL.
+- [x] Routes `POST /orders/{id}/payments`, `GET /payments/{id}`, `POST /payments/{id}/simulate`,
+      `POST /payments/{id}/refund` with tests. Done: in `675f27b`.
+- [x] Order page: Pix code with copy button, polled status (`role="status"`), sandbox panel, event
+      timeline, retry after failure, demo download link once paid. Done: `OrderPayment` polls
+      `GET /payments/{id}` every 3 s while `PENDING` (paused in hidden tabs) and refreshes the
+      server-rendered badge when the order status moves; each click sends a fresh `Idempotency-Key`,
+      and only a request without an answer is retried, with the same key. Admins see status and
+      history without payment actions.
+- [x] Validate the full flow against the real staging gateway using the owner's token. Done
+      2026-12-30 in Compose (`PAYMENT_GATEWAY=juntos-se-faz`), driven through the UI: order A
+      pending → approved → `PAID`; order B declined → `PAYMENT_FAILED` → retried with a new key →
+      approved → `PAID`. Three charges with gateway ids (`payments_…`), two events each, six gateway
+      calls, no gateway warnings in the logs.
+- **Verified 2026-12-30:** `test:cov` in Docker (892 tests, 112 files; 99.4% statements, 98.0%
+  branches, 99.1% functions, 99.7% lines); `format:check`, `lint`, `typecheck` on the host (Node
+  26.13.1); Playwright on all six projects (156 passed, 4 WebKit keyboard-walk tests skipped as
+  before), including the payment flows in both locales with axe (skipped on Firefox only, see
+  `tests/e2e/browser-notes.ts`) and a 320 px check; `docker build --target app` answers `/health`
+  200 and serves the sample PDF. Payment screens reviewed in screenshots at 320/768/1440 px in both
+  locales; a manual keyboard pass is still open for the owner.
 - **Exit criterion:** an order reaches both `PAID` and `PAYMENT_FAILED` via the UI against the real
-  gateway.
+  gateway. Met on 2026-12-30 (orders above).
 
 ### Phase 6 — Order History and Admin Area
 

@@ -2,17 +2,7 @@ import { z } from "zod";
 
 import { ORDER_STATUSES, orderPaymentSchema } from "./order";
 
-export const PAYMENT_STATUSES = [
-    "PENDING",
-    "APPROVED",
-    "DECLINED",
-    "FAILED",
-    "CANCELLED",
-    "EXPIRED",
-    "REFUNDED",
-] as const;
-
-export type PaymentStatusValue = (typeof PAYMENT_STATUSES)[number];
+export { PAYMENT_STATUSES, type PaymentStatusValue } from "./order";
 
 /** Sandbox outcomes `POST /payments/{id}/simulate` accepts (MASTERPLAN §7). */
 export const SIMULATION_OUTCOMES = ["approve", "decline", "expire", "cancel"] as const;
@@ -44,7 +34,6 @@ export type SimulatePaymentData = z.output<typeof simulatePaymentSchema>;
  * and that order's status, so a polling client can follow both.
  */
 export const paymentSchema = orderPaymentSchema.extend({
-    status: z.enum(PAYMENT_STATUSES),
     orderId: z.uuid(),
     orderStatus: z.enum(ORDER_STATUSES),
 });

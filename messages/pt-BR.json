@@ -164,7 +164,6 @@
     "itemsLabel": "Itens",
     "lineQuantity": "{count} × {price}",
     "total": "Total",
-    "awaitingPayment": "Este pedido está aguardando pagamento. O pagamento com Pix é o próximo passo.",
     "backToCatalog": "Voltar ao catálogo",
     "status": {
       "PENDING_PAYMENT": "Aguardando pagamento",
@@ -172,6 +171,63 @@
       "PAYMENT_FAILED": "Pagamento falhou",
       "CANCELLED": "Cancelado",
       "REFUNDED": "Reembolsado"
+    },
+    "payment": {
+      "heading": "Pagamento",
+      "startDescription": "Pague {amount} com Pix. Criamos um código copia e cola para este pedido.",
+      "start": "Pagar com Pix",
+      "starting": "Criando código Pix…",
+      "retryDescription": "Este pagamento não foi concluído. Você pode tentar de novo com um novo código Pix.",
+      "retry": "Tentar de novo com um novo código Pix",
+      "codeLabel": "Código Pix copia e cola",
+      "codeSandboxNote": "Código de testes: não pode ser pago em um app de banco. Use o simulador abaixo.",
+      "codePending": "Gerando seu código Pix…",
+      "copy": "Copiar código",
+      "copied": "Copiado",
+      "copiedAnnouncement": "Código Pix copiado para a área de transferência.",
+      "copyFailed": "Não foi possível copiar. Selecione o código e copie manualmente.",
+      "checkError": "Não conseguimos verificar o status do pagamento. Tentando de novo…",
+      "message": {
+        "PENDING": "Aguardando seu pagamento Pix. Esta página se atualiza sozinha.",
+        "APPROVED": "Pagamento aprovado. Seus e-books estão prontos.",
+        "DECLINED": "Pagamento recusado.",
+        "FAILED": "Não foi possível criar o pagamento.",
+        "CANCELLED": "Pagamento cancelado. Este pedido foi encerrado.",
+        "EXPIRED": "O código Pix expirou antes de ser pago.",
+        "REFUNDED": "Pagamento reembolsado."
+      },
+      "paymentStatus": {
+        "PENDING": "Pendente",
+        "APPROVED": "Aprovado",
+        "DECLINED": "Recusado",
+        "FAILED": "Falhou",
+        "CANCELLED": "Cancelado",
+        "EXPIRED": "Expirado",
+        "REFUNDED": "Reembolsado"
+      },
+      "sandboxHeading": "Simulador de testes",
+      "sandboxDescription": "Nenhum dinheiro real é movimentado. Escolha como o banco responde a este pagamento de teste.",
+      "simulate": {
+        "approve": "Aprovar",
+        "decline": "Recusar",
+        "expire": "Expirar",
+        "cancel": "Cancelar"
+      },
+      "simulating": "Enviando…",
+      "timelineHeading": "Histórico do pagamento",
+      "attempt": "Tentativa {number}",
+      "eventCreated": "Pagamento criado",
+      "source": {
+        "GATEWAY": "Gateway",
+        "SIMULATION": "Simulador de testes",
+        "WEBHOOK": "Webhook",
+        "ADMIN": "Administrador"
+      },
+      "downloadsHeading": "Seus e-books",
+      "download": "Baixar {title} (demo)",
+      "downloadNote": "Loja de demonstração: todo download é o mesmo PDF de exemplo.",
+      "closed": "Este pedido não pode mais ser pago.",
+      "browse": "Voltar ao catálogo"
     }
   },
   "validation": {
@@ -203,6 +259,17 @@
     "ORDER_NOT_FOUND": "Não encontramos este pedido.",
     "ORDER_EMPTY": "Seu carrinho está vazio. Adicione um livro antes de fazer o pedido.",
     "ORDER_INVALID_QUANTITY": "Cada livro pode ter de 1 a 5 cópias. Ajuste o carrinho e tente novamente.",
-    "PRODUCT_UNAVAILABLE": "Alguns livros do seu carrinho não estão mais disponíveis. Remova-os e tente novamente."
+    "PRODUCT_UNAVAILABLE": "Alguns livros do seu carrinho não estão mais disponíveis. Remova-os e tente novamente.",
+    "PAYMENT_NOT_FOUND": "Não encontramos este pagamento.",
+    "PAYMENT_IN_PROGRESS": "Este pedido já tem um pagamento Pix em andamento. Recarregue a página para vê-lo.",
+    "PAYMENT_NOT_READY": "O código Pix ainda está sendo criado. Tente de novo em instantes.",
+    "PAYMENT_INVALID_TRANSITION": "Este pagamento já mudou. A página agora mostra o status mais recente.",
+    "ORDER_ALREADY_PAID": "Este pedido já está pago.",
+    "ORDER_NOT_PAYABLE": "Este pedido não pode mais ser pago.",
+    "IDEMPOTENCY_KEY_REUSED": "Esta solicitação de pagamento já foi usada. Recarregue a página e tente de novo.",
+    "SIMULATION_DISABLED": "O simulador de pagamentos está desligado neste ambiente.",
+    "GATEWAY_ERROR": "O provedor de pagamentos retornou um erro. Tente de novo com um novo código Pix.",
+    "GATEWAY_UNAVAILABLE": "O provedor de pagamentos está indisponível agora. Tente de novo em instantes.",
+    "GATEWAY_NOT_CONFIGURED": "Os pagamentos ainda não estão configurados neste ambiente."
   }
 }
