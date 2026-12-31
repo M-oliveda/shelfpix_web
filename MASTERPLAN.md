@@ -705,8 +705,9 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
    5. smoke-tests the run.app URL: `/health` and `/ready` 200; on `develop`, `/` returns 401 without
       credentials, 200 with them, and carries `X-Robots-Tag`; on `production`, `/` returns 200.
 3. `deploy-production.yml` first checks that `v<package.json version>` is a new tag and, after the
-   deploy and smoke test, creates the tag and the GitHub Release (D18). It reports, without failing,
-   whether `https://shelfpix.moliveda.dev` already serves (DNS/certificate).
+   deploy and smoke test, creates the tag and the GitHub Release (D18; `0.x` versions are marked as
+   pre-releases, `1.0.0` and later as latest). It reports, without failing, whether
+   `https://shelfpix.moliveda.dev` already serves (DNS/certificate).
 4. CI runs on `main` and `develop` are never cancelled by a newer push, so a deployment cannot stop
    between its migrations and its rollout; each Cloud Run service also has its own deploy
    concurrency group.
@@ -1150,9 +1151,12 @@ extra keyboard walk). No new dependencies.
     stage now sets a build-only placeholder (it never reaches the `app` image). The CI Docker job
     now builds the image as `production`, so this class of failure is caught on the pull request.
     Hosted databases are seeded by the deploy (§9, step 3); the owner chose pipeline seeding.
-  - Open: green develop deploy with these fixes; first production deploy via an early
-    `release/0.9.0` (owner decision 2026-12-31), so the domain certificate is issued before Phase
-    10's `release/1.0.0`.
+  - Done (2026-12-31): green develop deploy with these fixes (CI run on the PR #12 merge: every job,
+    the develop deploy, and its smoke test passed).
+  - Done (2026-12-31): `release/0.9.0` opened against `main` with the version bump; `0.x` releases
+    are published as GitHub pre-releases (owner decision 2026-12-31).
+  - Open: first production deploy when `release/0.9.0` merges, so the domain certificate is issued
+    before Phase 10's `release/1.0.0`.
 - [ ] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
       production deploy and add the printed DNS records (owner action B9).
 - [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for

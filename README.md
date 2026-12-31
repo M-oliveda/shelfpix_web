@@ -607,8 +607,9 @@ a quiet period takes a few seconds (cold start).
   environment's Neon database, seeds the sample catalog (idempotent, see **Seed** above), deploys to
   Cloud Run by image digest, and smoke-tests the result.
 - On `main`, `deploy-production.yml` also requires a new `package.json` version and, once the smoke
-  test passes, creates the `v<version>` tag and its GitHub Release. Merging `release/1.0.0` into
-  `main` therefore publishes `v1.0.0`.
+  test passes, creates the `v<version>` tag and its GitHub Release. `0.x` versions are published as
+  pre-releases (the early `release/0.9.0` proves the production pipeline and the custom domain);
+  merging `release/1.0.0` into `main` publishes `v1.0.0` as the latest release.
 - Production is built for `https://shelfpix.moliveda.dev`, so state-changing requests (sign-in,
   checkout, payments) are accepted only there: the `run.app` URL rejects them with `403` by the
   `Origin` check. Use the custom domain for the demo.
