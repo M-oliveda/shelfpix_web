@@ -1,6 +1,6 @@
 {
   "name": "shelfpix-web",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Shelfpix: e-book and PDF guide storefront with Pix payments (Juntos Se Faz sandbox)",
   "license": "AGPL-3.0-only",
