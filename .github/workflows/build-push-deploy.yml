@@ -188,6 +188,34 @@ jobs:
           npm ci --ignore-scripts
           DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" npx prisma migrate deploy
 
+      # Cloud Run pulls Docker Hub images through mirror.gcr.io, which can answer "not found" for a
+      # digest pushed seconds earlier and fail the deploy. Wait until the mirror serves every
+      # digest about to be deployed (anonymous reads: the repositories are public).
+      - name: Wait for images on mirror.gcr.io
+        env:
+          APP_DIGEST: ${{ steps.app.outputs.digest }}
+          GATE_DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          accept="application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json"
+          refs=("${APP_REPOSITORY#docker.io/}@${APP_DIGEST}")
+          if [ -n "$GATE_DIGEST" ]; then
+            refs+=("${GATE_REPOSITORY#docker.io/}@${GATE_DIGEST}")
+          fi
+          for ref in "${refs[@]}"; do
+            url="https://mirror.gcr.io/v2/${ref%@*}/manifests/${ref#*@}"
+            for attempt in $(seq 1 30); do
+              status=$(curl -s -o /dev/null -w "%{http_code}" -H "Accept: ${accept}" "$url" || true)
+              if [ "$status" = "200" ]; then
+                echo "mirror.gcr.io serves ${ref} (attempt ${attempt})"
+                continue 2
+              fi
+              echo "mirror.gcr.io returned ${status} for ${ref}, retrying in 10s (${attempt}/30)"
+              sleep 10
+            done
+            echo "::error::mirror.gcr.io did not serve ${ref} within 5 minutes"
+            exit 1
+          done
+
       # Container env vars go through files so the secrets never appear in a command line. jq
       # writes JSON (valid YAML for gcloud), which escapes any character in the values. Runtime
       # secrets come from the GitHub Environment (owner decision D17); unset ones are left out, so
