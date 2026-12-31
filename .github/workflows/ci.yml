@@ -114,6 +114,9 @@ jobs:
     env:
       # CI-only throwaway credentials. Integration tests derive `shelfpix_test` from this URL.
       DATABASE_URL: postgresql://shelfpix:shelfpix@localhost:5432/shelfpix?schema=public
+      # CI-only throwaway admin for the admin e2e flows: seeded below, signed in by Playwright.
+      E2E_ADMIN_EMAIL: e2e-admin@example.test
+      E2E_ADMIN_PASSWORD: e2e-admin-password
     steps:
       - uses: actions/checkout@v7
 
@@ -136,9 +139,12 @@ jobs:
       - name: Apply database migrations
         run: npm run db:deploy
 
-      # The shop e2e flow browses the seeded catalog; no ADMIN_* here, so no admin is created.
-      - name: Seed the catalog
+      # The shop e2e flow browses the seeded catalog; the admin e2e flows sign in as this admin.
+      - name: Seed the catalog and the test admin
         run: npm run db:seed
+        env:
+          ADMIN_EMAIL: ${{ env.E2E_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
