@@ -1094,10 +1094,30 @@ webhook can record its event and the status change in one transaction.
 
 ### Phase 8 — Testing to the Coverage Gate
 
-- [ ] Coverage ≥ 80% in `test:cov`.
-- [ ] Playwright: approved purchase, declined purchase, admin flow, locale switching, zero axe
-      violations (desktop and mobile).
+Status (2026-12-31): delivered on `feature/complete-phase-8`, with the owner's scope cut to a
+full-journey spec and a viewport matrix (no shared axe helper refactor, mid-flow locale test, or
+extra keyboard walk). No new dependencies.
+
+- [x] Coverage ≥ 80% in `test:cov`. Done: 1093 tests in 135 files; 99.42% statements, 97.4%
+      branches, 99.29% functions, 99.77% lines. The `vitest.config.mts` exclusions are unchanged and
+      each still carries its justification.
+- [x] Playwright: approved purchase, declined purchase, admin flow, locale switching, zero axe
+      violations (desktop and mobile). Done: `purchase.spec.ts` covers sign-up → search → cart →
+      checkout → Pix → approve → `PAID` in "My orders", and the declined variant, entirely through
+      the UI in both locales with axe scans; the admin flow (`admin.spec.ts`) and locale switching
+      (`smoke.spec.ts`) were already covered.
 - [ ] Manual keyboard navigation check and viewport verification at 320/768/1440 px.
+  - Done: `viewports.spec.ts` opens every screen (catalog, book, cart, checkout, sign-in, sign-up,
+    order list, order with a pending Pix payment, admin transactions, API docs, 404) at 320, 768 and
+    1440 px in both locales: no sideways scroll, one level-1 heading, a skip link to `#main`. It
+    found a second `h1` on `/api-docs` (Swagger UI's title), now `aria-level="2"` like its `<main>`
+    elements (Chromium's accessibility tree confirms level 2).
+  - Open: the manual keyboard pass and viewport review by the owner, including the `/api-docs`
+    review left from Phase 7.
+- **Verified 2026-12-31:** `test:cov` in Docker (figures above); `format:check`, `lint`, `typecheck`
+  on the host (Node 26.13.1); Playwright on all five projects with the e2e admin (273 passed, 52
+  skipped by design: the matrix outside `desktop` and the 4 WebKit keyboard walks);
+  `docker build --target app` answers `/health` and `/en/api-docs` with 200.
 
 ### Phase 9 — Deployment
 

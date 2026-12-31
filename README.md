@@ -522,7 +522,9 @@ codes each endpoint can return. The webhook adds `WEBHOOK_SIGNATURE_INVALID` (`4
 
 ## Testing
 
-_Full results are confirmed in Phase 8._
+Latest full run (2026-12-31): **1093 Vitest tests** in 135 files with **99.42% statements, 97.4%
+branches, 99.29% functions, and 99.77% lines** (gate: 80% each), and **273 Playwright tests** passed
+on all five browser projects (52 skipped by design, see below).
 
 | Type                      | Command                                | Notes                                         |
 | ------------------------- | -------------------------------------- | --------------------------------------------- |
@@ -542,8 +544,13 @@ refuses any database whose name does not end in `_test`.
 **End-to-end tests** browse the seeded catalog, so run `npm run db:seed` on the database in
 `DATABASE_URL` first (CI does this after `db:deploy`). Playwright starts the app with
 `PAYMENT_GATEWAY=fake`, so the payment flows (paid, declined then retried, expired, cancelled, and a
-change picked up by polling) never reach the real gateway. On Firefox the payment spec skips its axe
-scans, because Playwright's Firefox build crashes the page when axe scans the payment panel;
+change picked up by polling) never reach the real gateway. `purchase.spec.ts` walks the whole
+journey through the UI in both locales: sign up, search, add to cart, check out, pay with Pix, then
+approve (or decline) and find the order in "My orders". `viewports.spec.ts` opens every screen at
+320, 768, and 1440 px in both locales and checks for sideways scrolling, a single level-1 heading,
+and the skip link; it sets its own widths, so it runs on the `desktop` project only (the other
+projects report it as skipped, like the WebKit keyboard walks). On Firefox the payment spec skips
+its axe scans, because Playwright's Firefox build crashes the page when axe scans the payment panel;
 Chromium and WebKit still scan every payment screen (`tests/e2e/browser-notes.ts`); the admin spec
 does the same for its screen. Scans leave out Base UI's hidden dialog focus guards, which WebKit
 exposes as unnamed buttons.
@@ -672,7 +679,8 @@ Known limitations so far:
   behind the screen answers `403`.
 - **Swagger UI is third-party markup.** The e2e axe scans cover the page around it but exclude the
   reference itself, whose own markup has known findings; Shelfpix only turns Swagger UI's extra
-  `<main>` elements into plain groups so the page keeps a single main landmark.
+  `<main>` elements into plain groups and its `<h1>` title into a level-2 heading
+  (`aria-level="2"`), so the page keeps a single main landmark and a single level-1 heading.
 - **The webhook contract is Shelfpix's own**, because the gateway sends no webhooks yet. Events for
   a gateway payment Shelfpix does not know are acknowledged as `ignored` and not recorded, so a
   later redelivery can still apply.
