@@ -1004,10 +1004,39 @@ approach as the focus outline, §6.6). Playwright runs with `PAYMENT_GATEWAY=fak
 
 ### Phase 6 — Order History and Admin Area
 
-- [ ] "My orders" with status and date-range filters (URL state) and pagination.
-- [ ] `GET /admin/transactions` and admin screen with TanStack Table, filters (status, date range,
-      email), and refund action.
-- **Exit criterion:** admin views and filters all transactions; regular customers receive 403.
+Status (2026-12-31): delivered on `feature/complete-phase-6`. Owner choices for this phase:
+**TanStack Table 9.3.8** (v9 API: `useTable`, `tableFeatures`, `table.FlexRender`; Origin UI's
+`data-table` targets v8, so it was not copied), **UTC calendar days** for date filters, an in-page
+"admins only" notice for customers (no experimental `forbidden()`), a throwaway e2e admin seeded in
+CI, and a **native select** sized to 44 px for status filters (Origin UI's `native-select`). Added
+dependency: `@tanstack/react-table` 9.3.8 (`npm audit --omit=dev` clean). A calendar-date `to` used
+to mean 00:00 UTC and dropped the rest of that day; the shared `src/schemas/date-range.ts` now reads
+it as the end of the day for both lists. Order references now use the **last** 8 characters of the
+UUIDv7 id: the first 8 are a timestamp that orders placed together share.
+
+- [x] "My orders" with status and date-range filters (URL state) and pagination. Done:
+      `/[locale]/orders` (Server Component calling `listMyOrders`), a GET filter form that works
+      without JavaScript and checks the range with the shared Zod schema when it can, hand-edited
+      URLs fall back to every order with a notice, generic `ListPagination` shared with the catalog,
+      and "My orders" in the account menu and on the order page.
+- [x] `GET /admin/transactions` and admin screen with TanStack Table, filters (status, date range,
+      email), and refund action. Done: route → `admin.service` → `listTransactions` (no Pix codes in
+      the payload); `/[locale]/admin/transactions` with React Hook Form filters held in the URL,
+      TanStack Query, loading/empty/error/success states, rows stacked as labelled cards below 1024
+      px, and a confirmed refund (Origin UI `alert-dialog`) announced in a live region. Origin UI
+      `table`, `alert-dialog`, and `native-select` copied with Shelfpix-written tests (Origin UI
+      ships none).
+- **Verified 2026-12-31:** `test:cov` in Docker (988 tests, 125 files; 99.46% statements, 97.49%
+  branches, 99.23% functions, 99.74% lines); `format:check`, `lint`, `typecheck` on the host (Node
+  26.13.1); Playwright on all six projects (211 passed, the 4 WebKit keyboard-walk tests skipped as
+  before), including order history and admin flows in both locales with axe and 320 px checks (admin
+  axe scans skipped on Firefox, `tests/e2e/browser-notes.ts`); `docker build --target app` answers
+  `/health` 200. Both screens reviewed in screenshots at 320/768/1440 px in both locales; a manual
+  keyboard pass is still open for the owner. OpenAPI registration of the new endpoint follows in
+  Phase 7.
+- **Exit criterion:** admin views and filters all transactions; regular customers receive 403. Met:
+  `route.int.test.ts` and `tests/e2e/admin.spec.ts` (403 from the API, "admins only" notice on the
+  screen).
 
 ### Phase 7 — OpenAPI, Swagger UI, and Webhook
 

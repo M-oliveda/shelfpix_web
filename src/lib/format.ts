@@ -18,3 +18,12 @@ export function formatDateTime(value: Date | string, locale: string): string {
         timeZone: TIME_ZONE,
     }).format(new Date(value));
 }
+
+/**
+ * Short, human-friendly order reference: the last 8 characters of its UUID, upper-cased. Ids are
+ * UUIDv7, whose leading characters are a timestamp shared by orders placed close together; the
+ * tail is random, so neighbouring orders get different references.
+ */
+export function formatOrderReference(id: string): string {
+    return id.slice(-8).toUpperCase();
+}

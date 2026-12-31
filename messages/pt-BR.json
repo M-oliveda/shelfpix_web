@@ -23,6 +23,13 @@
     "en": "English",
     "pt-BR": "Português (Brasil)"
   },
+  "pagination": {
+    "previous": "Anterior",
+    "next": "Próxima",
+    "previousLabel": "Página anterior",
+    "nextLabel": "Próxima página",
+    "pageOf": "Página {page} de {totalPages}"
+  },
   "statusPages": {
     "notFound": {
       "eyebrow": "Erro 404",
@@ -69,7 +76,9 @@
       "signedInAs": "Conectado como",
       "signOut": "Sair",
       "signingOut": "Saindo…",
-      "signOutFailed": "Não foi possível sair. Tente de novo."
+      "signOutFailed": "Não foi possível sair. Tente de novo.",
+      "myOrders": "Meus pedidos",
+      "adminTransactions": "Transações"
     }
   },
   "sandboxBanner": {
@@ -97,11 +106,6 @@
     "emptyPageDescription": "Há menos páginas do que isso. Volte para a primeira página.",
     "firstPage": "Ir para a primeira página",
     "pagination": "Páginas do catálogo",
-    "previous": "Anterior",
-    "next": "Próxima",
-    "previousLabel": "Página anterior",
-    "nextLabel": "Próxima página",
-    "pageOf": "Página {page} de {totalPages}",
     "byAuthor": "de {author}",
     "pages": "{count} páginas",
     "viewDetails": "Ver detalhes de {title}"
@@ -165,6 +169,8 @@
     "lineQuantity": "{count} × {price}",
     "total": "Total",
     "backToCatalog": "Voltar ao catálogo",
+    "backToOrders": "Voltar para meus pedidos",
+    "backToTransactions": "Voltar para transações",
     "status": {
       "PENDING_PAYMENT": "Aguardando pagamento",
       "PAID": "Pago",
@@ -228,6 +234,87 @@
       "downloadNote": "Loja de demonstração: todo download é o mesmo PDF de exemplo.",
       "closed": "Este pedido não pode mais ser pago.",
       "browse": "Voltar ao catálogo"
+    }
+  },
+  "orderHistory": {
+    "metaTitle": "Meus pedidos",
+    "title": "Meus pedidos",
+    "description": "Acompanhe seus pedidos e pagamentos.",
+    "filtersLabel": "Filtrar pedidos",
+    "statusLabel": "Status",
+    "statusAll": "Todos os status",
+    "fromLabel": "De",
+    "toLabel": "Até",
+    "rangeHint": "As datas estão em UTC e incluem o dia inicial e o final.",
+    "apply": "Aplicar filtros",
+    "clear": "Limpar filtros",
+    "filtersIgnored": "Não foi possível aplicar esses filtros, então todos os seus pedidos são exibidos.",
+    "resultCount": "{count, plural, =0 {Nenhum pedido} one {# pedido} other {# pedidos}}",
+    "listLabel": "Seus pedidos",
+    "reference": "Pedido {id}",
+    "placedOn": "Feito em {date}",
+    "itemCount": "{count, plural, one {# item} other {# itens}}",
+    "total": "Total",
+    "emptyTitle": "Nenhum pedido ainda",
+    "emptyDescription": "Quando você comprar um e-book, o pedido aparece aqui.",
+    "browse": "Explorar o catálogo",
+    "noMatchesTitle": "Nenhum pedido corresponde a esses filtros",
+    "noMatchesDescription": "Tente outro status ou outro período.",
+    "emptyPageTitle": "Esta página está vazia",
+    "emptyPageDescription": "Há menos páginas do que isso. Volte para a primeira página.",
+    "firstPage": "Ir para a primeira página",
+    "pagination": "Páginas de pedidos"
+  },
+  "admin": {
+    "transactions": {
+      "metaTitle": "Transações",
+      "title": "Transações",
+      "description": "Todas as tentativas de pagamento Pix de todos os clientes.",
+      "forbiddenTitle": "Somente administradores",
+      "forbiddenDescription": "Você precisa de uma conta de administrador para ver as transações.",
+      "backToCatalog": "Voltar ao catálogo",
+      "filtersLabel": "Filtrar transações",
+      "statusLabel": "Status do pagamento",
+      "statusAll": "Todos os status",
+      "emailLabel": "E-mail do cliente",
+      "fromLabel": "De",
+      "toLabel": "Até",
+      "rangeHint": "As datas estão em UTC e incluem o dia inicial e o final. O e-mail encontra qualquer parte do endereço.",
+      "apply": "Aplicar filtros",
+      "clear": "Limpar filtros",
+      "loading": "Carregando transações…",
+      "resultCount": "{count, plural, =0 {Nenhuma transação} one {# transação} other {# transações}}",
+      "loadError": "Não foi possível carregar as transações.",
+      "retry": "Tentar de novo",
+      "caption": "Tentativas de pagamento, das mais recentes para as mais antigas",
+      "columns": {
+        "date": "Data",
+        "customer": "Cliente",
+        "order": "Pedido",
+        "amount": "Valor",
+        "status": "Pagamento",
+        "actions": "Ações"
+      },
+      "orderReference": "Pedido {id}",
+      "noActions": "Sem ações",
+      "emptyTitle": "Nenhuma transação ainda",
+      "emptyDescription": "Os pagamentos aparecem aqui assim que os clientes pagam com Pix.",
+      "noMatchesTitle": "Nenhuma transação corresponde a esses filtros",
+      "noMatchesDescription": "Tente outro status, período ou e-mail.",
+      "emptyPageTitle": "Esta página está vazia",
+      "emptyPageDescription": "Há menos páginas do que isso. Volte para a primeira página.",
+      "firstPage": "Ir para a primeira página",
+      "pagination": "Páginas de transações",
+      "refund": {
+        "open": "Reembolsar",
+        "openLabel": "Reembolsar {amount} para {name}",
+        "title": "Reembolsar este pagamento?",
+        "description": "{name} recebe {amount} de volta e o pedido {order} passa a reembolsado. Não é possível desfazer.",
+        "confirm": "Reembolsar pagamento",
+        "confirming": "Reembolsando…",
+        "cancel": "Manter pagamento",
+        "done": "{amount} reembolsado para {name}."
+      }
     }
   },
   "validation": {

@@ -14,3 +14,18 @@ export const WEBKIT_TAB_ORDER =
  */
 export const FIREFOX_AXE_CRASH =
     "Playwright's Firefox crashes when axe scans the payment panel; Chromium and WebKit scan it";
+
+/**
+ * Selector excluded from axe scans: Base UI's dialog focus guards, visually hidden 1 px spans that
+ * keep Tab inside an open dialog. On WebKit, Base UI gives them `role="button"` (for VoiceOver),
+ * so axe reports them as unnamed buttons (`aria-command-name`); they are not real controls.
+ */
+export const BASE_UI_FOCUS_GUARD = "[data-base-ui-focus-guard]";
+
+/**
+ * Reason for skipping axe scans of the admin screen on Firefox: like the payment panel
+ * ({@link FIREFOX_AXE_CRASH}), Playwright's Firefox page process crashes once axe has scanned the
+ * screen and the test keeps using it. The admin flows still run on Firefox without the scan.
+ */
+export const FIREFOX_AXE_CRASH_ADMIN =
+    "Playwright's Firefox crashes when axe scans the admin screen; Chromium and WebKit scan it";

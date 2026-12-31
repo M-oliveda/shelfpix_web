@@ -2,10 +2,14 @@ import { screen } from "@testing-library/react";
 
 import { renderWithIntl, translator } from "@/test/intl";
 
+import AdminTransactionsPage, {
+    generateMetadata as adminTransactionsMetadata,
+} from "./admin/transactions/page";
 import BookPage, { generateMetadata as bookMetadata } from "./books/[slug]/page";
 import CartPage, { generateMetadata as cartMetadata } from "./cart/page";
 import CheckoutPage, { generateMetadata as checkoutMetadata } from "./checkout/page";
 import OrderPage, { generateMetadata as orderMetadata } from "./orders/[id]/page";
+import OrderHistoryPage, { generateMetadata as orderHistoryMetadata } from "./orders/page";
 import CatalogPage, { generateMetadata as catalogMetadata } from "./page";
 
 // Data-bound parts are async Server Components (tested next to their components); jsdom renders
@@ -24,6 +28,10 @@ vi.mock("@/components/checkout/checkout-gate", () => ({
     CheckoutGate: () => <p>checkout gate</p>,
 }));
 vi.mock("@/components/orders/order-detail", () => ({ OrderDetail: () => <p>order detail</p> }));
+vi.mock("@/components/orders/order-history", () => ({
+    OrderHistory: () => <p>order history</p>,
+}));
+vi.mock("@/components/admin/admin-gate", () => ({ AdminGate: () => <p>admin gate</p> }));
 
 const locale = Promise.resolve({ locale: "en" });
 const searchParams = Promise.resolve({});
@@ -76,6 +84,7 @@ describe("cart, checkout and order pages", () => {
         ["cart", CartPage, cartMetadata, "cart view"],
         ["checkout", CheckoutPage, checkoutMetadata, "checkout gate"],
         ["orders", OrderPage, orderMetadata, "order detail"],
+        ["orderHistory", OrderHistoryPage, orderHistoryMetadata, "order history"],
     ] as const)(
         "%s renders one h1 around its content and sets a title",
         async (namespace, Page, metadata, content) => {
@@ -91,5 +100,19 @@ describe("cart, checkout and order pages", () => {
 
     it("keeps order pages out of search indexes", async () => {
         expect((await orderMetadata()).robots).toEqual({ index: false, follow: false });
+        expect((await orderHistoryMetadata()).robots).toEqual({ index: false, follow: false });
+    });
+});
+
+describe("admin transactions page", () => {
+    it("renders one h1 around the admin gate, with a private title", async () => {
+        const t = translator("admin.transactions");
+        renderWithIntl(<AdminTransactionsPage />);
+
+        expectPageShell("admin gate");
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(t("title"));
+        const metadata = await adminTransactionsMetadata();
+        expect(metadata.title).toBe(t("metaTitle"));
+        expect(metadata.robots).toEqual({ index: false, follow: false });
     });
 });

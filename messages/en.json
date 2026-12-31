@@ -23,6 +23,13 @@
     "en": "English",
     "pt-BR": "Português (Brasil)"
   },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next",
+    "previousLabel": "Previous page",
+    "nextLabel": "Next page",
+    "pageOf": "Page {page} of {totalPages}"
+  },
   "statusPages": {
     "notFound": {
       "eyebrow": "Error 404",
@@ -69,7 +76,9 @@
       "signedInAs": "Signed in as",
       "signOut": "Sign out",
       "signingOut": "Signing out…",
-      "signOutFailed": "Could not sign out. Try again."
+      "signOutFailed": "Could not sign out. Try again.",
+      "myOrders": "My orders",
+      "adminTransactions": "Transactions"
     }
   },
   "sandboxBanner": {
@@ -97,11 +106,6 @@
     "emptyPageDescription": "There are fewer pages than that. Go back to the first page.",
     "firstPage": "Go to the first page",
     "pagination": "Catalog pages",
-    "previous": "Previous",
-    "next": "Next",
-    "previousLabel": "Previous page",
-    "nextLabel": "Next page",
-    "pageOf": "Page {page} of {totalPages}",
     "byAuthor": "by {author}",
     "pages": "{count} pages",
     "viewDetails": "View details of {title}"
@@ -165,6 +169,8 @@
     "lineQuantity": "{count} × {price}",
     "total": "Total",
     "backToCatalog": "Back to the catalog",
+    "backToOrders": "Back to my orders",
+    "backToTransactions": "Back to transactions",
     "status": {
       "PENDING_PAYMENT": "Awaiting payment",
       "PAID": "Paid",
@@ -228,6 +234,87 @@
       "downloadNote": "Demo store: every download is the same sample PDF.",
       "closed": "This order can no longer be paid.",
       "browse": "Back to the catalog"
+    }
+  },
+  "orderHistory": {
+    "metaTitle": "My orders",
+    "title": "My orders",
+    "description": "Track your orders and their payments.",
+    "filtersLabel": "Filter orders",
+    "statusLabel": "Status",
+    "statusAll": "All statuses",
+    "fromLabel": "From",
+    "toLabel": "To",
+    "rangeHint": "Dates are in UTC and include both the start and the end day.",
+    "apply": "Apply filters",
+    "clear": "Clear filters",
+    "filtersIgnored": "These filters could not be applied, so all your orders are shown.",
+    "resultCount": "{count, plural, =0 {No orders} one {# order} other {# orders}}",
+    "listLabel": "Your orders",
+    "reference": "Order {id}",
+    "placedOn": "Placed on {date}",
+    "itemCount": "{count, plural, one {# item} other {# items}}",
+    "total": "Total",
+    "emptyTitle": "No orders yet",
+    "emptyDescription": "When you buy an e-book, your order shows up here.",
+    "browse": "Browse the catalog",
+    "noMatchesTitle": "No orders match these filters",
+    "noMatchesDescription": "Try another status or date range.",
+    "emptyPageTitle": "This page is empty",
+    "emptyPageDescription": "There are fewer pages than that. Go back to the first page.",
+    "firstPage": "Go to the first page",
+    "pagination": "Order pages"
+  },
+  "admin": {
+    "transactions": {
+      "metaTitle": "Transactions",
+      "title": "Transactions",
+      "description": "Every Pix payment attempt across all customers.",
+      "forbiddenTitle": "Admins only",
+      "forbiddenDescription": "You need an administrator account to see transactions.",
+      "backToCatalog": "Back to the catalog",
+      "filtersLabel": "Filter transactions",
+      "statusLabel": "Payment status",
+      "statusAll": "All statuses",
+      "emailLabel": "Customer email",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "rangeHint": "Dates are in UTC and include both the start and the end day. Email matches any part of the address.",
+      "apply": "Apply filters",
+      "clear": "Clear filters",
+      "loading": "Loading transactions…",
+      "resultCount": "{count, plural, =0 {No transactions} one {# transaction} other {# transactions}}",
+      "loadError": "We could not load the transactions.",
+      "retry": "Try again",
+      "caption": "Payment attempts, newest first",
+      "columns": {
+        "date": "Date",
+        "customer": "Customer",
+        "order": "Order",
+        "amount": "Amount",
+        "status": "Payment",
+        "actions": "Actions"
+      },
+      "orderReference": "Order {id}",
+      "noActions": "No actions",
+      "emptyTitle": "No transactions yet",
+      "emptyDescription": "Payments show up here as soon as customers pay with Pix.",
+      "noMatchesTitle": "No transactions match these filters",
+      "noMatchesDescription": "Try another status, date range or email.",
+      "emptyPageTitle": "This page is empty",
+      "emptyPageDescription": "There are fewer pages than that. Go back to the first page.",
+      "firstPage": "Go to the first page",
+      "pagination": "Transaction pages",
+      "refund": {
+        "open": "Refund",
+        "openLabel": "Refund {amount} to {name}",
+        "title": "Refund this payment?",
+        "description": "{name} gets {amount} back and order {order} becomes refunded. This cannot be undone.",
+        "confirm": "Refund payment",
+        "confirming": "Refunding…",
+        "cancel": "Keep payment",
+        "done": "{amount} refunded to {name}."
+      }
     }
   },
   "validation": {

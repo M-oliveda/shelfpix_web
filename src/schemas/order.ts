@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DATE_RANGE_ISSUE, dateRangeShape, isDateRangeOrdered } from "./date-range";
 import { pageInfoSchema, pageQuerySchema } from "./pagination";
 
 /** Copies of one e-book per order line (gift copies); enforced as a 422 business rule. */
@@ -56,23 +57,14 @@ export const createOrderSchema = z.object({
 
 export type CreateOrderData = z.output<typeof createOrderSchema>;
 
-/** An instant in the URL: a full ISO date-time or a calendar date (start of that day, UTC). */
-const instantSchema = z
-    .union([z.iso.datetime({ offset: true }), z.iso.date()])
-    .transform((value) => new Date(value));
-
-/** Query of `GET /api/v1/orders`. */
+/** Query of `GET /api/v1/orders`; a calendar-date `to` covers that whole day (UTC). */
 export const orderListQuerySchema = z
     .object({
         status: z.enum(ORDER_STATUSES).optional(),
-        from: instantSchema.optional(),
-        to: instantSchema.optional(),
+        ...dateRangeShape,
     })
     .extend(pageQuerySchema(ORDERS_PAGE_SIZE, ORDERS_MAX_PAGE_SIZE).shape)
-    .refine(({ from, to }) => !from || !to || from <= to, {
-        path: ["to"],
-        message: "dateRangeInvalid",
-    });
+    .refine(isDateRangeOrdered, DATE_RANGE_ISSUE);
 
 export type OrderListQuery = z.output<typeof orderListQuerySchema>;
 

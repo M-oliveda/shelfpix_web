@@ -86,12 +86,16 @@ describe("OrderDetail", () => {
             screen.getByRole("heading", { level: 2, name: t("itemsLabel") }),
         ).toBeInTheDocument();
         expect(screen.getByText("Pix in Practice")).toBeInTheDocument();
-        expect(screen.getByText(t("reference", { id: "8C0E3F4A" }))).toBeInTheDocument();
+        expect(screen.getByText(t("reference", { id: "C3D4E5F6" }))).toBeInTheDocument();
         expect(screen.getByText(t("status.PENDING_PAYMENT"))).toBeInTheDocument();
         expect(
             screen.getByRole("heading", { level: 2, name: payment("heading") }),
         ).toBeInTheDocument();
         expect(screen.getByRole("button", { name: payment("start") })).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: t("backToOrders") })).toHaveAttribute(
+            "href",
+            "/en/orders",
+        );
     });
 
     it("lets an admin see someone else's order without payment actions", async () => {
@@ -101,6 +105,10 @@ describe("OrderDetail", () => {
         renderPage(await OrderDetail({ params: params() }));
 
         expect(screen.queryByRole("button", { name: payment("start") })).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: t("backToTransactions") })).toHaveAttribute(
+            "href",
+            "/en/admin/transactions",
+        );
     });
 
     it("sends a signed-out visitor to sign-in and back", async () => {
