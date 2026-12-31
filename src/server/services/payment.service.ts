@@ -15,7 +15,7 @@ import { getDb } from "@/server/db";
 import type { GatewayAction, IPaymentGateway } from "@/server/payments/gateway";
 import { getPaymentGateway } from "@/server/payments";
 import { assertTransition } from "@/server/payments/state-machine";
-import { simulationFor, toOrderStatus, toPaymentStatus } from "@/server/payments/status-map";
+import { simulationFor, toPaymentStatus } from "@/server/payments/status-map";
 import { lockOrderForUpdate, updateOrderStatus } from "@/server/repositories/order.repository";
 import {
     attachGatewayCharge,
@@ -25,12 +25,12 @@ import {
     findPaymentByIdempotencyKey,
     findPendingPaymentForOrder,
     type PaymentWithEvents,
-    transitionPaymentStatus,
 } from "@/server/repositories/payment.repository";
 import { isUniqueConstraintError } from "@/server/repositories/prisma-errors";
 import type { PublicUser } from "@/server/repositories/user.repository";
 
 import { orderNotFound } from "./order.service";
+import { applyTransition } from "./payment-transition";
 
 type DbClient = ReturnType<typeof getDb>;
 
@@ -283,50 +283,6 @@ async function runGatewayTransition(
         correlationId,
     });
     return loadPayment(db, payment.id);
-}
-
-type TransitionInput = {
-    paymentId: string;
-    orderId: string;
-    from: PaymentStatus;
-    to: PaymentStatus;
-    source: PaymentEventSource;
-    correlationId: string | null;
-    failureReason?: string;
-};
-
-/**
- * Writes one status change to `payments`, `orders` and `payment_events` in a single transaction
- * (MASTERPLAN §6.4). The payment update only applies while it is still in `from`, so of two
- * concurrent changes exactly one wins; the loser gets a 409.
- */
-async function applyTransition(
-    db: DbClient,
-    logger: Logger,
-    input: TransitionInput,
-): Promise<void> {
-    const { paymentId, orderId, from, to, source, correlationId, failureReason } = input;
-    assertTransition(from, to);
-
-    await db.$transaction(async (tx) => {
-        const updated = await transitionPaymentStatus(tx, {
-            id: paymentId,
-            from,
-            to,
-            ...(failureReason && { failureReason }),
-        });
-        if (!updated) throw new InvalidTransitionError(from, to);
-        await updateOrderStatus(tx, orderId, toOrderStatus(to));
-        await createPaymentEvent(tx, {
-            paymentId,
-            fromStatus: from,
-            toStatus: to,
-            source,
-            correlationId,
-        });
-    });
-
-    logger.info("payment.status_changed", { paymentId, orderId, from, to, source });
 }
 
 async function loadPayment(db: DbClient, id: string): Promise<PaymentWithEvents> {
