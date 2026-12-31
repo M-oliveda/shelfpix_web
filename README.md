@@ -50,6 +50,7 @@ payment gateway integration, code organization, security, and error handling.
     - [Why Our Database Is the Source of Truth](#why-our-database-is-the-source-of-truth)
   - [API Documentation (Swagger UI)](#api-documentation-swagger-ui)
     - [Testing the API via Swagger UI](#testing-the-api-via-swagger-ui)
+    - [Webhook](#webhook)
     - [cURL Example](#curl-example)
   - [Testing](#testing)
   - [Scripts](#scripts)
@@ -284,7 +285,7 @@ missing (never its value).
 | `JSF_API_TOKEN`               | yes\*    | —                                              | Gateway Bearer token                                        |
 | `JSF_TIMEOUT_MS`              | no       | `8000`                                         | Timeout for gateway requests (ms)                           |
 | `PAYMENTS_SIMULATION_ENABLED` | no       | `true`                                         | Enables the sandbox simulation panel                        |
-| `WEBHOOK_SECRET`              | yes      | —                                              | Webhook HMAC signing secret                                 |
+| `WEBHOOK_SECRET`              | yes†     | —                                              | Webhook HMAC signing secret (32+ characters)                |
 | `SESSION_TTL_DAYS`            | no       | `7`                                            | Session lifetime in days                                    |
 | `AUTH_RATE_LIMIT_MAX`         | no       | `10`                                           | Login/sign-up attempts per window                           |
 | `AUTH_RATE_LIMIT_WINDOW_MS`   | no       | `600000`                                       | Rate-limit window duration (ms)                             |
@@ -294,7 +295,9 @@ missing (never its value).
 | `BASIC_AUTH_PASSWORD`         | gate     | —                                              | NGINX gate password (max. 72 chars)                         |
 | `GATE_PORT`                   | no       | `8080`                                         | Host port of the local gate                                 |
 
-\* Required when `PAYMENT_GATEWAY=juntos-se-faz`.
+\* Required when `PAYMENT_GATEWAY=juntos-se-faz`. † Required in `develop` and `production`; locally
+the app boots without it and the webhook answers `503 WEBHOOK_NOT_CONFIGURED`. Generate one with
+`openssl rand -hex 32`.
 
 ## Payment Gateway and Flow
 
@@ -385,16 +388,55 @@ is built and tested so the app is ready when the gateway emits real webhook even
 - **Swagger UI:** `http://localhost:3000/en/api-docs` (or `/pt-BR/api-docs`)
 - **OpenAPI 3.1 (JSON):** `http://localhost:3000/api/v1/openapi.json`
 
-The specification is generated in English from the same Zod schemas that validate incoming requests
-and covers all endpoints, parameters, schemas, request/response examples, and HTTP status codes.
+The specification is generated in English (`src/openapi/`) from the same Zod schemas that validate
+incoming requests, and covers every endpoint: parameters, schemas, request and response examples,
+every status code with its error codes, the `session` cookie scheme, the required `Idempotency-Key`
+header, and the webhook signature scheme. A test validates it against the OpenAPI 3.1 rules and
+checks that it lists exactly the routes the handlers implement, so a new endpoint cannot ship
+undocumented. Swagger UI is served from our own origin (`swagger-ui-dist`, loaded only on that
+page), so the Content Security Policy did not need to change; the page around it is translated,
+while the reference itself is English, like the API.
 
 ### Testing the API via Swagger UI
 
-1. Open Swagger UI.
-2. Execute `POST /api/v1/auth/login` with the seeded admin account (or create an account via
-   `/auth/register`). The browser stores the session cookie automatically.
-3. Use **Try it out** on the remaining endpoints: `GET /products` → `POST /orders` →
-   `POST /orders/{id}/payments` → `POST /payments/{id}/simulate`.
+1. Open Swagger UI (also linked in the footer of every page).
+2. Execute `POST /api/v1/auth/register` (or `/auth/login` with the seeded admin) with **Try it
+   out**. The response sets the `session` cookie, and the browser sends it with every later request:
+   there is nothing to fill in under **Authorize** for these routes.
+3. Continue with `GET /products` → `POST /orders` → `POST /orders/{id}/payments` (any 8–128
+   character `Idempotency-Key`, for example a UUID) → `POST /payments/{id}/simulate` →
+   `GET /payments/{id}`. Admin routes need the admin session.
+4. For the webhook, see [Webhook](#webhook) below.
+
+### Webhook
+
+`POST /api/v1/webhooks/juntos-se-faz` receives payment status changes. The Juntos Se Faz sandbox
+sends no webhooks today, so the receiver follows Shelfpix's own documented contract and is ready for
+when it does:
+
+- **Signature:** `X-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`,
+  keyed with `WEBHOOK_SECRET`, compared in constant time over the raw bytes received. `t` must be
+  within 5 minutes of the server clock (replay window). Several `v1` values may be sent while a
+  secret is rotated.
+- **Body:**
+  `{ "eventId", "type": "payment.status_changed", "data": { "paymentId": "<gateway id>", "status": "approved" | … }, "occurredAt" }`.
+- **Processing:** one transaction records `eventId` in `webhook_events` (deduplication) and moves
+  the payment, its order and its audit trail (event source `WEBHOOK`) through the same state machine
+  as every other change. Answers: `200` with `outcome` `applied`, `duplicate` (already processed) or
+  `ignored` (unknown gateway payment, status already current, or a forbidden transition; logged as a
+  warning); `400` invalid JSON or event (checked only after the signature); `401`
+  `WEBHOOK_SIGNATURE_INVALID`; `409` when the payment changed at the same moment (retry); `413`,
+  `415`; `503` `WEBHOOK_NOT_CONFIGURED` when no secret is set.
+
+To send a signed event by hand, print a ready-made cURL command (the secret itself is never shown):
+
+```bash
+# <gateway payment id> is the payment's provider id (payments_…), not Shelfpix's id
+docker compose exec web npm run webhook:sign -- <gateway payment id> approved
+```
+
+In Swagger UI, paste the printed signature under **Authorize → webhookSignature** and the printed
+body, unchanged, as the request body; the signature is valid for 5 minutes.
 
 ### cURL Example
 
@@ -474,8 +516,9 @@ Errors use one format, `{ "error": { "code", "message", "details?", "correlation
 `PAYMENT_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`, `PAYMENT_INVALID_TRANSITION` with
 `details.from`/`details.to`), `413`, `415`, `422` (`ORDER_EMPTY`, `ORDER_INVALID_QUANTITY`,
 `PRODUCT_UNAVAILABLE` with `details.productIds`), `429` (`RATE_LIMITED` with `Retry-After`), `502`
-(`GATEWAY_ERROR`), and `503` (`GATEWAY_UNAVAILABLE`, `GATEWAY_NOT_CONFIGURED`). Swagger UI with
-examples for every endpoint arrives in Phase 7.
+(`GATEWAY_ERROR`), and `503` (`GATEWAY_UNAVAILABLE`, `GATEWAY_NOT_CONFIGURED`). Swagger UI lists the
+codes each endpoint can return. The webhook adds `WEBHOOK_SIGNATURE_INVALID` (`401`) and
+`WEBHOOK_NOT_CONFIGURED` (`503`).
 
 ## Testing
 
@@ -533,6 +576,7 @@ uses these same throwaway values.
 | `npm run db:deploy`    | Applies pending migrations (`prisma migrate deploy`)      |
 | `npm run db:seed`      | Seeds the sample catalog and the admin user (idempotent)  |
 | `npm run db:studio`    | Opens Prisma Studio                                       |
+| `npm run webhook:sign` | Prints a signed cURL command for the payment webhook      |
 
 ## Environments and Deployment
 
@@ -594,6 +638,9 @@ Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline)
   server.
 - Post-sign-in `?next=` redirects only accept same-site paths (no open redirects).
 - Rate limiting on authentication (per endpoint and client IP) and payment creation endpoints.
+- Webhook: HMAC-SHA256 signature over the raw body, constant-time comparison, 5-minute timestamp
+  window against replays, deduplication by event id in the same transaction as the status change,
+  and the payload is parsed only after the signature passes.
 - Security headers (CSP, HSTS, `X-Frame-Options`…); non-root container users.
 - NGINX basic-auth gate in front of non-production deployments (never indexed by search engines).
 - Structured JSON logs with no passwords, tokens, cookies, or personal data.
@@ -623,6 +670,12 @@ Known limitations so far:
 - **A customer on the admin screen gets an "admins only" notice with HTTP 200**: the check runs
   inside a streamed Suspense boundary, and Next.js' `forbidden()` is still experimental. The API
   behind the screen answers `403`.
+- **Swagger UI is third-party markup.** The e2e axe scans cover the page around it but exclude the
+  reference itself, whose own markup has known findings; Shelfpix only turns Swagger UI's extra
+  `<main>` elements into plain groups so the page keeps a single main landmark.
+- **The webhook contract is Shelfpix's own**, because the gateway sends no webhooks yet. Events for
+  a gateway payment Shelfpix does not know are acknowledged as `ignored` and not recorded, so a
+  later redelivery can still apply.
 - **Error red is darker than Origin UI's**: `--destructive` uses red-700 because the design system's
   `#EF4444` reaches only ~3.8:1 on white, below WCAG AA for error text (see `globals.css`).
 
