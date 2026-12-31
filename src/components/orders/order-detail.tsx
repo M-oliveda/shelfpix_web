@@ -7,10 +7,10 @@ import type { ReactNode } from "react";
 import { BookCover } from "@/components/catalog/book-cover";
 import { OrderPayment } from "@/components/payments/order-payment";
 import { Card, CardContent } from "@/components/ui/card";
-import { redirect } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { getEnv } from "@/lib/env";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDateTime, formatOrderReference, formatPrice } from "@/lib/format";
 import { orderIdSchema } from "@/schemas/order";
 import { getCurrentUser } from "@/server/auth/guards";
 import { toOrderDto } from "@/server/http/order-dto";
@@ -18,6 +18,9 @@ import type { OrderDetail as OrderDetailView } from "@/server/repositories/order
 import { getOrderForUser } from "@/server/services/order.service";
 
 import { OrderStatusBadge } from "./order-status-badge";
+
+const BACK_LINK_CLASS =
+    "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid";
 
 /**
  * The order behind a URL id for `user`, or null when it is malformed, missing or someone else's:
@@ -56,13 +59,14 @@ export async function OrderDetail({
 
     const [order, t] = await Promise.all([findVisibleOrder(id, user), getTranslations("orders")]);
     if (!order) notFound();
+    const isOwner = order.userId === user.id;
 
     return (
         <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
             <div className="flex min-w-0 flex-col gap-8">
                 <OrderPayment
                     initialOrder={toOrderDto(order)}
-                    isOwner={order.userId === user.id}
+                    isOwner={isOwner}
                     isSimulationEnabled={getEnv().PAYMENTS_SIMULATION_ENABLED}
                 />
                 <section aria-labelledby="order-items">
@@ -93,7 +97,7 @@ export async function OrderDetail({
             <Card className="h-fit">
                 <CardContent className="flex flex-col gap-4">
                     <p className="text-sm text-muted-foreground">
-                        {t("reference", { id: order.id.slice(0, 8).toUpperCase() })}
+                        {t("reference", { id: formatOrderReference(order.id) })}
                     </p>
                     <p className="text-sm text-muted-foreground">
                         {t("placedOn", { date: formatDateTime(order.createdAt, locale) })}
@@ -108,6 +112,15 @@ export async function OrderDetail({
                             {formatPrice(order.totalCents, locale)}
                         </span>
                     </p>
+                    {isOwner ? (
+                        <Link href="/orders" className={BACK_LINK_CLASS}>
+                            {t("backToOrders")}
+                        </Link>
+                    ) : (
+                        <Link href="/admin/transactions" className={BACK_LINK_CLASS}>
+                            {t("backToTransactions")}
+                        </Link>
+                    )}
                 </CardContent>
             </Card>
         </div>
