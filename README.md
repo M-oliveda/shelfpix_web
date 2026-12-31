@@ -16,14 +16,16 @@ payment gateway integration, code organization, security, and error handling.
 > charged and the displayed Pix code is not payable. Use the "Sandbox" panel on the order page to
 > approve, decline, expire, or cancel a payment.
 
-| Item                  | Link                                        |
-| --------------------- | ------------------------------------------- |
-| Hosted application    | `https://shelfpix.moliveda.dev` (Phase 9)   |
-| Hosted API            | `https://shelfpix.moliveda.dev/api/v1`      |
-| Swagger UI (local)    | `http://localhost:3000/en/api-docs`         |
-| OpenAPI specification | `http://localhost:3000/api/v1/openapi.json` |
-| Project blueprint     | [`MASTERPLAN.md`](./MASTERPLAN.md)          |
-| AI agent instructions | [`AGENTS.md`](./AGENTS.md)                  |
+| Item                           | Link                                                |
+| ------------------------------ | --------------------------------------------------- |
+| Hosted application             | <https://shelfpix.moliveda.dev>                     |
+| Hosted API                     | <https://shelfpix.moliveda.dev/api/v1>              |
+| Swagger UI (hosted)            | <https://shelfpix.moliveda.dev/en/api-docs>         |
+| OpenAPI specification (hosted) | <https://shelfpix.moliveda.dev/api/v1/openapi.json> |
+| Swagger UI (local)             | `http://localhost:3000/en/api-docs`                 |
+| OpenAPI specification (local)  | `http://localhost:3000/api/v1/openapi.json`         |
+| Project blueprint              | [`MASTERPLAN.md`](./MASTERPLAN.md)                  |
+| AI agent instructions          | [`AGENTS.md`](./AGENTS.md)                          |
 
 ## Table of Contents
 
@@ -608,8 +610,8 @@ a quiet period takes a few seconds (cold start).
   Cloud Run by image digest, and smoke-tests the result.
 - On `main`, `deploy-production.yml` also requires a new `package.json` version and, once the smoke
   test passes, creates the `v<version>` tag and its GitHub Release. `0.x` versions are published as
-  pre-releases (the early `release/0.9.0` proves the production pipeline and the custom domain);
-  merging `release/1.0.0` into `main` publishes `v1.0.0` as the latest release.
+  pre-releases (`v0.9.0` proved the production pipeline and the custom domain); `v1.0.0`, from
+  `release/1.0.0`, is the stable release and the final submission.
 - Production is built for `https://shelfpix.moliveda.dev`, so state-changing requests (sign-in,
   checkout, payments) are accepted only there: the `run.app` URL rejects them with `403` by the
   `Origin` check. Use the custom domain for the demo.
@@ -628,7 +630,9 @@ a quiet period takes a few seconds (cold start).
    `BASIC_AUTH_PASSWORD` on `develop`). Optionally add `ADMIN_EMAIL` and `ADMIN_PASSWORD` so the
    deploy's seed step also creates the admin; without them it seeds only the catalog.
 3. After the first production deploy, run `scripts/gcp-setup.sh production` again to map
-   `shelfpix.moliveda.dev`, and add the DNS records it prints.
+   `shelfpix.moliveda.dev`, and add the DNS records it prints at the zone's DNS provider. For
+   `moliveda.dev` that is Cloudflare (the registrar, Namecheap, delegates to it): a `CNAME`
+   `shelfpix` → `ghs.googlehosted.com`, DNS only (not proxied), so Google can issue the certificate.
 
 Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline).
 

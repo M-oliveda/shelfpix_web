@@ -1172,6 +1172,9 @@ extra keyboard walk). No new dependencies.
 - [ ] Complete `README.md` (all items from section 10 of the challenge brief), including AI usage
       and live links.
 - [ ] Merge `develop` → `main` via `release/1.0.0`, tag `v1.0.0`.
+  - Done (2026-12-31): `release/1.0.0` cut from `main`, which already contains all of `develop` plus
+    the 0.9.0 release commits, with the version bump; README live links and release notes updated.
+  - Open: merge into `main` (deploy, `v1.0.0` tag and latest release) and into `develop`.
 - [ ] Final owner review; draft submission email (subject and fields from the brief, including any
       gateway charges if applicable).
 
