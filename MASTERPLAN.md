@@ -1155,10 +1155,14 @@ extra keyboard walk). No new dependencies.
     the develop deploy, and its smoke test passed).
   - Done (2026-12-31): `release/0.9.0` opened against `main` with the version bump; `0.x` releases
     are published as GitHub pre-releases (owner decision 2026-12-31).
-  - Open: first production deploy when `release/0.9.0` merges, so the domain certificate is issued
-    before Phase 10's `release/1.0.0`.
-- [ ] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
+  - Done (2026-12-31): first production deploy on the PR #13 merge (every job, the deploy, its smoke
+    test, and the `v0.9.0` pre-release passed).
+- [x] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
       production deploy and add the printed DNS records (owner action B9).
+  - Done (2026-12-31): Cloud Run domain mapping created; `moliveda.dev` DNS is served by Cloudflare
+    (not the Namecheap registrar), so the CNAME `shelfpix` → `ghs.googlehosted.com` was added there,
+    DNS only (not proxied, so Google can issue the certificate). Certificate issued; `/health` and
+    `/ready` return 200 on the custom domain.
 - [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
       `https://shelfpix.moliveda.dev`, so its purchase flow can only be tested there: the `run.app`
       URL rejects state-changing requests with `403` (`Origin` check, §10).
