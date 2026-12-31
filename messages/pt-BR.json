@@ -88,7 +88,8 @@
   "footer": {
     "tagline": "E-books e guias em PDF, pagos com Pix.",
     "source": "Código-fonte no GitHub",
-    "license": "Licenciado sob AGPL-3.0"
+    "license": "Licenciado sob AGPL-3.0",
+    "apiDocs": "Documentação da API"
   },
   "catalog": {
     "metaTitle": "Catálogo",

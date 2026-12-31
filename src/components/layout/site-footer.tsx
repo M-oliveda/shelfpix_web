@@ -2,10 +2,14 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { SITE_NAME, SOURCE_URL } from "@/config/site";
+import { Link } from "@/i18n/navigation";
 
 import { Container } from "./container";
 
-/** Site footer: tagline, source link and license (the repository is public, D8 and D13). */
+const FOOTER_LINK_CLASS =
+    "inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid";
+
+/** Site footer: tagline, API docs and source links, and license (the repository is public, D8 and D13). */
 export function SiteFooter(): ReactNode {
     const t = useTranslations("footer");
     return (
@@ -16,10 +20,10 @@ export function SiteFooter(): ReactNode {
                     {t("tagline")}
                 </p>
                 <p className="flex flex-wrap items-center gap-x-4">
-                    <a
-                        href={SOURCE_URL}
-                        className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid"
-                    >
+                    <Link href="/api-docs" className={FOOTER_LINK_CLASS}>
+                        {t("apiDocs")}
+                    </Link>
+                    <a href={SOURCE_URL} className={FOOTER_LINK_CLASS}>
                         {t("source")}
                     </a>
                     <span>{t("license")}</span>
