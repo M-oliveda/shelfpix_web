@@ -33,7 +33,7 @@ contains both the UI (bilingual `en`/`pt-BR`, English as default) and the `/api/
 by **PostgreSQL + Prisma**, custom session authentication (customer and `ADMIN`), **OpenAPI/Swagger
 UI** documentation, Docker for local development, and deployment to **Cloud Run + Neon**. Evaluation
 weights UX (20%), payment flow (20%), front-end (15%), back-end (15%), security (10%), data modeling
-(10%), and Git/documentation (10%). Public repository: `M-oliveda/shelfpix-web`. Owner: Mauricio
+(10%), and Git/documentation (10%). Public repository: `M-oliveda/shelfpix_web`. Owner: Mauricio
 Oliveda.
 
 ## 3. Tech Stack
@@ -92,7 +92,11 @@ Gates inside the container: `docker compose exec web npm test`, `npm run test:co
 lint, and typecheck may run on the host
 (`npm run format:check && npm run lint && npm run typecheck`) when `node -v` matches `.nvmrc`.
 
-_Final commands are confirmed in Phase 1; keep this section and `README.md` in sync._
+_Start, probe, and test commands were confirmed in Phase 1, and the Prisma commands in Phase 2.
+Integration tests (`*.int.test.ts`) need the Compose `db` and use a separate `<db>_test` database.
+Single-file bind mounts (`next.config.ts`, `prisma.config.ts`, …) keep the original inode: after
+replacing one on the host (for example with `sed -i`), run
+`docker compose up -d --force-recreate web`. Keep this section and `README.md` in sync._
 
 ## 5. Architecture and Organization
 
@@ -123,7 +127,21 @@ Full layout in MASTERPLAN §6.2. Non-negotiable rules:
 
 ## 6. Code Conventions
 
-- Strict TypeScript, no `any` (use `unknown`), no unjustified `!`.
+- Strict TypeScript, no unjustified `!`.
+- **Never use `any`**: no `any` annotations, `as any`, or `any[]`. Type unknown input as `unknown`
+  and narrow it (Zod, type guards); use generics instead of loosening a signature.
+- **Never use `undefined`** as a value or in a type you write: no `undefined` literal, no
+  `| undefined`, no `return undefined`, no passing `undefined` to fill a positional argument.
+  - Intentional absence is `null` (`T | null`), initialised explicitly
+    (`let cache: T | null = null`) and checked with `=== null`.
+  - Optional inputs are optional properties (`name?: T`) or an options object, never positional
+    placeholders: `new GatewayError({ upstreamStatus: 422 })`, not
+    `new GatewayError(undefined, 422)`.
+  - Values that arrive possibly undefined (optional properties, `Map.get`, indexed access under
+    `noUncheckedIndexedAccess`) are narrowed with `??`, `?.`, truthiness or `in`, and converted to
+    `null` at the boundary when stored or returned (`rows[0] ?? null`).
+  - Only exception: a third-party contract that requires it (a library type or callback signature),
+    with an inline comment explaining why.
 - Naming: interfaces prefixed with `I` (`IPaymentGateway`), component props suffixed with `Props`,
   errors suffixed with `Error`, shared constants in `UPPER_SNAKE_CASE`, booleans `is/has/can`,
   functions starting with a verb.
@@ -188,6 +206,26 @@ Full layout in MASTERPLAN §6.2. Non-negotiable rules:
 - **Small, cohesive commits** — commit history is evaluated. One concern per commit, one topic per
   PR. Commits should tell the story of the project: follow the commit sequence planned in MASTERPLAN
   §12 (Phase 1 lists one commit per setup step) and never bundle unrelated files.
+- **Atomic commit workflow**: run `git diff`, split unrelated changes into logical groups, and stage
+  each group with `git add <file>` or `git add -p`. Never commit everything at once. Each commit is
+  one "chapter" of the change, written in the imperative mood, and its message explains the intent.
+  Repeat until the working tree is clean.
+- **No attribution, anywhere**: commit messages, PR titles, and PR bodies never include author
+  names, tool or AI names ("Claude", "Cursor", "AI-generated"…), signatures, `Co-Authored-By`
+  trailers, "Generated with" footers, or any other automated suffix. A commit message is only the
+  first line defined above. `.claude/settings.json` turns off Claude Code's commit and PR
+  attribution (`attribution.commit` and `attribution.pr` set to `""`).
+- **Pull requests**: commit everything and push the branch first, then run
+  `gh pr create --base develop --assignee "@me" --title "<Title>" --body "<Markdown body>"`.
+  - Base is always `develop`. Only `release/*` and `hotfix/*` also open a PR into `main`.
+  - The title starts with a verb in the _-ing_ form, e.g. "Implementing UI fixes" or "Refactoring
+    auth logic".
+  - Add `--reviewer <login>` only when a real collaborator other than the author exists.
+  - The body has three sections: **Summary** (high-level overview), **Key Changes** (bulleted
+    technical updates), and **Context** (why the change was needed). It ends after Context, with no
+    signature or "Thanks" line.
+  - `main` and `develop` are protected by repository rulesets: they need a PR, the `CI passed` check
+    must pass, and only merge commits are allowed. Direct pushes are rejected.
 - **Hooks** (never bypass with `--no-verify` or `HUSKY=0`): `pre-commit` (blocks `.env*` except
   `.env.example`, `*.pem`, `*.key`, and the challenge brief HTML/PDF; lint-staged; typecheck),
   `commit-msg`, `pre-push` (affected tests).

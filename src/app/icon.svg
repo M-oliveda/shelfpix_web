@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" role="img" aria-label="Shelfpix">
+  <rect width="32" height="32" rx="7" fill="#22333B"/>
+  <rect x="6" y="10" width="5" height="14" rx="1" fill="#EBE1D6"/>
+  <rect x="13" y="6" width="5" height="18" rx="1" fill="#C7AD8F"/>
+  <rect x="20" y="10" width="5" height="14" rx="1" fill="#EBE1D6" transform="rotate(14 20 24)"/>
+  <path d="M6 13h5M13 9h5M6 20h5M13 20h5" stroke="#22333B" stroke-width="1"/>
+  <path d="M20 13h5M20 20h5" stroke="#22333B" stroke-width="1" transform="rotate(14 20 24)"/>
+  <rect x="4" y="24" width="24" height="2" rx="1" fill="#EBE1D6"/>
+</svg>

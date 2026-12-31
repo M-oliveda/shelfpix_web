@@ -1,0 +1,350 @@
+name: Build, push and deploy
+
+# Reusable: builds the images for one environment, pushes them to Docker Hub (public repositories),
+# applies database migrations and deploys to Cloud Run (MASTERPLAN §9). Called by deploy-develop and
+# deploy-production, never directly. Callers pass `secrets: inherit`: Docker Hub credentials are
+# repository secrets, while the GCP_* variables and the runtime secrets come from the job's GitHub
+# Environment.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment, also APP_ENV (develop or production).
+        type: string
+        required: true
+      service:
+        description: Cloud Run service name.
+        type: string
+        required: true
+      gated:
+        description: Deploy the NGINX basic-auth gate in front of the app.
+        type: boolean
+        required: true
+      site_url:
+        description: Canonical origin baked into the build. Empty means the service's run.app URL.
+        type: string
+        default: ""
+      min_instances:
+        description: Minimum Cloud Run instances.
+        type: number
+        default: 0
+      max_instances:
+        description: Maximum Cloud Run instances.
+        type: number
+        default: 2
+    outputs:
+      url:
+        description: The service's run.app URL.
+        value: ${{ jobs.deploy.outputs.url }}
+
+permissions:
+  contents: read
+
+env:
+  # Public Docker Hub repositories (owner decision D16): the images hold no secrets (only the
+  # public site URL), and Cloud Run pulls public Docker Hub images directly, so no Artifact
+  # Registry is needed.
+  APP_REPOSITORY: docker.io/moliveda/shelfpix-web
+  GATE_REPOSITORY: docker.io/moliveda/shelfpix-web-gate
+
+jobs:
+  deploy:
+    name: ${{ inputs.service }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.target.outputs.site_url }}
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-${{ inputs.service }}
+      cancel-in-progress: false
+    outputs:
+      url: ${{ steps.target.outputs.url }}
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: ${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fails early, with the missing names, when the GitHub Environment or the Docker Hub secrets
+      # are not configured yet (owner actions in MASTERPLAN Appendix B).
+      - name: Check deployment configuration
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          missing=()
+          for name in GCP_PROJECT_ID GCP_REGION GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT \
+            DOCKERHUB_USERNAME DOCKERHUB_TOKEN; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Not configured for ${{ inputs.environment }}: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      # The run.app URL is deterministic (<service>-<project number>.<region>.run.app), so it is
+      # known before the first deploy and can be baked into NEXT_PUBLIC_SITE_URL. The provider
+      # lives in the environment's own project, so its resource name carries the project number.
+      - name: Resolve image tags and URLs
+        id: target
+        env:
+          PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          SITE_URL: ${{ inputs.site_url }}
+          APP_ENV: ${{ inputs.environment }}
+        run: |
+          project_number="${PROVIDER#projects/}"
+          project_number="${project_number%%/*}"
+          url="https://${SERVICE}-${project_number}.${REGION}.run.app"
+          {
+            echo "url=${url}"
+            echo "site_url=${SITE_URL:-$url}"
+            echo "app_tags=${APP_REPOSITORY}:${APP_ENV}-${GITHUB_SHA},${APP_REPOSITORY}:${APP_ENV}"
+            echo "gate_tags=${GATE_REPOSITORY}:${GITHUB_SHA},${GATE_REPOSITORY}:latest"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      # One app image per environment: NEXT_PUBLIC_SITE_URL is inlined into the client bundle.
+      - name: Build and push app image
+        id: app
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: app
+          push: true
+          tags: ${{ steps.target.outputs.app_tags }}
+          build-args: |
+            APP_ENV=${{ inputs.environment }}
+            NEXT_PUBLIC_SITE_URL=${{ steps.target.outputs.site_url }}
+          cache-from: type=gha,scope=app-${{ inputs.environment }}
+          cache-to: type=gha,mode=max,scope=app-${{ inputs.environment }}
+
+      - name: Build and push gate image
+        id: gate
+        if: ${{ inputs.gated }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: gate
+          push: true
+          tags: ${{ steps.target.outputs.gate_tags }}
+          cache-from: type=gha,scope=gate
+          cache-to: type=gha,mode=max,scope=gate
+
+      # Migrations run before the new revision takes traffic, so new code never meets an old
+      # schema. Skipped until Prisma lands (MASTERPLAN Phase 2). Neon's pooled endpoint does not
+      # support migrations, so DIRECT_DATABASE_URL (the direct endpoint) is preferred when set.
+      - name: Check for database migrations
+        id: prisma
+        run: |
+          if [ -f prisma/schema.prisma ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No prisma/schema.prisma yet: skipping migrations."
+          fi
+
+      - uses: actions/setup-node@v7
+        if: ${{ steps.prisma.outputs.enabled == 'true' }}
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Apply database migrations
+        if: ${{ steps.prisma.outputs.enabled == 'true' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          HUSKY: "0"
+        run: |
+          if [ -z "${DIRECT_DATABASE_URL}${DATABASE_URL}" ]; then
+            echo "::error::DATABASE_URL must be set in the ${{ inputs.environment }} environment"
+            exit 1
+          fi
+          npm ci --ignore-scripts
+          DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" npx prisma migrate deploy
+
+      # The seed is idempotent (upserts by slug and email), so every deploy leaves the catalog in
+      # the state prisma/seed.mts describes. The admin is upserted only when ADMIN_EMAIL and
+      # ADMIN_PASSWORD are both set in the environment; otherwise the seed skips it. The seed reads
+      # the app's env validation, hence APP_ENV, NEXT_PUBLIC_SITE_URL and WEBHOOK_SECRET.
+      - name: Seed the catalog
+        if: ${{ steps.prisma.outputs.enabled == 'true' }}
+        env:
+          APP_ENV: ${{ inputs.environment }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.target.outputs.site_url }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          npx prisma generate
+          npm run db:seed
+
+      # Cloud Run pulls Docker Hub images through mirror.gcr.io, which can answer "not found" for a
+      # digest pushed seconds earlier and fail the deploy. Wait until the mirror serves every
+      # digest about to be deployed (anonymous reads: the repositories are public).
+      - name: Wait for images on mirror.gcr.io
+        env:
+          APP_DIGEST: ${{ steps.app.outputs.digest }}
+          GATE_DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          accept="application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.docker.distribution.manifest.v2+json"
+          refs=("${APP_REPOSITORY#docker.io/}@${APP_DIGEST}")
+          if [ -n "$GATE_DIGEST" ]; then
+            refs+=("${GATE_REPOSITORY#docker.io/}@${GATE_DIGEST}")
+          fi
+          for ref in "${refs[@]}"; do
+            url="https://mirror.gcr.io/v2/${ref%@*}/manifests/${ref#*@}"
+            for attempt in $(seq 1 30); do
+              status=$(curl -s -o /dev/null -w "%{http_code}" -H "Accept: ${accept}" "$url" || true)
+              if [ "$status" = "200" ]; then
+                echo "mirror.gcr.io serves ${ref} (attempt ${attempt})"
+                continue 2
+              fi
+              echo "mirror.gcr.io returned ${status} for ${ref}, retrying in 10s (${attempt}/30)"
+              sleep 10
+            done
+            echo "::error::mirror.gcr.io did not serve ${ref} within 5 minutes"
+            exit 1
+          done
+
+      # Container env vars go through files so the secrets never appear in a command line. jq
+      # writes JSON (valid YAML for gcloud), which escapes any character in the values. Runtime
+      # secrets come from the GitHub Environment (owner decision D17); unset ones are left out, so
+      # the app's env validation (src/lib/env.ts) applies its defaults or fails closed.
+      - name: Deploy to Cloud Run
+        env:
+          APP_ENV: ${{ inputs.environment }}
+          SITE_URL: ${{ steps.target.outputs.site_url }}
+          APP_IMAGE: ${{ env.APP_REPOSITORY }}@${{ steps.app.outputs.digest }}
+          GATE_IMAGE: ${{ env.GATE_REPOSITORY }}@${{ steps.gate.outputs.digest }}
+          GATED: ${{ inputs.gated }}
+          MIN_INSTANCES: ${{ inputs.min_instances }}
+          MAX_INSTANCES: ${{ inputs.max_instances }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JSF_API_TOKEN: ${{ secrets.JSF_API_TOKEN }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          BASIC_AUTH_USERNAME: ${{ secrets.BASIC_AUTH_USERNAME }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+        run: |
+          umask 077
+          app_env="${RUNNER_TEMP}/app-env.yaml"
+          jq -n \
+            --arg APP_ENV "$APP_ENV" \
+            --arg NEXT_PUBLIC_SITE_URL "$SITE_URL" \
+            --arg DATABASE_URL "$DATABASE_URL" \
+            --arg JSF_API_TOKEN "$JSF_API_TOKEN" \
+            --arg WEBHOOK_SECRET "$WEBHOOK_SECRET" \
+            '$ARGS.named | with_entries(select(.value != ""))' > "$app_env"
+
+          # Service-level flags must come before the first --container flag. The deploy owns the
+          # whole service: the first run creates it, later runs roll out a new revision. The
+          # runtime service account comes from scripts/gcp-setup.sh. Public on purpose: develop is
+          # guarded by the NGINX gate, production is the public demo.
+          args=(
+            --project "$PROJECT_ID"
+            --region "$REGION"
+            --service-account "shelfpix-web-runtime@${PROJECT_ID}.iam.gserviceaccount.com"
+            --allow-unauthenticated
+            --min-instances "$MIN_INSTANCES"
+            --max-instances "$MAX_INSTANCES"
+            --labels "app=shelfpix-web,env=${APP_ENV},managed-by=github-actions"
+            --quiet
+          )
+
+          # The app waits for /health before the instance takes traffic.
+          app_probe="httpGet.path=/health,httpGet.port=3000,periodSeconds=1,timeoutSeconds=1,failureThreshold=30"
+
+          if [ "$GATED" = "true" ]; then
+            if [ -z "$BASIC_AUTH_USERNAME" ] || [ -z "$BASIC_AUTH_PASSWORD" ]; then
+              echo "::error::BASIC_AUTH_USERNAME and BASIC_AUTH_PASSWORD must be set in the ${APP_ENV} environment"
+              exit 1
+            fi
+            gate_env="${RUNNER_TEMP}/gate-env.yaml"
+            jq -n --arg user "$BASIC_AUTH_USERNAME" --arg password "$BASIC_AUTH_PASSWORD" \
+              '{BASIC_AUTH_USERNAME: $user, BASIC_AUTH_PASSWORD: $password}' > "$gate_env"
+            args+=(
+              --container gate --image "$GATE_IMAGE" --port 8080 --depends-on app
+              --env-vars-file "$gate_env"
+              --container app --image "$APP_IMAGE"
+              --env-vars-file "$app_env" --startup-probe "$app_probe"
+            )
+          else
+            args+=(
+              --container app --image "$APP_IMAGE" --port 3000
+              --env-vars-file "$app_env" --startup-probe "$app_probe"
+            )
+          fi
+
+          gcloud run deploy "$SERVICE" "${args[@]}"
+          rm -f "$app_env" "${gate_env:-}"
+
+      # MASTERPLAN §9: develop answers probes publicly, needs credentials for pages and is never
+      # indexed; production is public. --location follows the locale redirect on `/`.
+      - name: Smoke test
+        env:
+          URL: ${{ steps.target.outputs.url }}
+          GATED: ${{ inputs.gated }}
+          BASIC_AUTH_USERNAME: ${{ secrets.BASIC_AUTH_USERNAME }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+        run: |
+          set -u
+          status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
+          expect() {
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1 returned $2, expected $3"
+              exit 1
+            fi
+            echo "$1: $2"
+          }
+
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 \
+            "${URL}/health"
+          echo
+          expect "GET /ready" "$(status "${URL}/ready")" 200
+
+          if [ "$GATED" = "true" ]; then
+            expect "GET / without credentials" "$(status "${URL}/")" 401
+            umask 077
+            header="${RUNNER_TEMP}/auth-header"
+            printf 'Authorization: Basic %s\n' \
+              "$(printf '%s:%s' "$BASIC_AUTH_USERNAME" "$BASIC_AUTH_PASSWORD" | base64 --wrap=0)" \
+              > "$header"
+            expect "GET / with credentials" \
+              "$(status --location --header "@${header}" "${URL}/")" 200
+            robots="$(curl --silent --head --header "@${header}" "${URL}/" | tr -d '\r' \
+              | grep -i '^x-robots-tag:' || true)"
+            rm -f "$header"
+            if [ -z "$robots" ]; then
+              echo "::error::X-Robots-Tag is missing on a gated environment"
+              exit 1
+            fi
+            echo "$robots"
+          else
+            expect "GET /" "$(status --location "${URL}/")" 200
+          fi

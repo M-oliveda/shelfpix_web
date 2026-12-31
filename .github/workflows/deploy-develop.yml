@@ -1,0 +1,25 @@
+name: Deploy develop
+
+# Reusable, called by ci.yml after `CI passed` on a push to `develop`. The develop environment runs
+# behind the NGINX basic-auth gate and scales to zero (MASTERPLAN §9).
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/build-push-deploy.yml
+    with:
+      environment: develop
+      service: shelfpix-web-develop
+      gated: true
+      min_instances: 0
+      max_instances: 2
+    secrets: inherit

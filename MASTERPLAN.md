@@ -111,7 +111,7 @@ owner's request.**
 | D5  | Deployment       | **Google Cloud Run + Neon Postgres**; `local`, `develop`, `production` environments                                                                                                  | Container-native, scales to zero, deployed with `gcloud` + GitHub Actions; Neon offers a free tier.                                                  |
 | D6  | Commits          | **Conventional Commits + gitmoji**: `feat: :sparkles: add payment endpoint`                                                                                                          | Meets the standard requested in the brief while preserving the owner's gitmoji workflow.                                                             |
 | D7  | Language         | **English as the default language everywhere** (repository docs, Swagger/OpenAPI, seeded catalog, code, routes, API messages, default UI), with **`pt-BR` as a secondary UI locale** | International engineering standard, end-to-end consistency, and portfolio readiness; Portuguese browsers still land on `pt-BR` automatically (§6.8). |
-| D8  | Repository       | **`M-oliveda/shelfpix-web`, public**                                                                                                                                                 | Direct access for evaluators without permission requests.                                                                                            |
+| D8  | Repository       | **`M-oliveda/shelfpix_web`, public**                                                                                                                                                 | Direct access for evaluators without permission requests.                                                                                            |
 | D9  | Architecture     | **Single Next.js app** (UI + route handlers in `src/app/api/v1`)                                                                                                                     | Less infrastructure; TypeScript types and Zod schemas shared between front-end and back-end.                                                         |
 | D10 | Source of truth  | **Our database** is the source of truth for payment status                                                                                                                           | The gateway does not persist data or send webhooks (§5.2).                                                                                           |
 | D11 | Product name     | **Shelfpix**; repository `shelfpix-web`                                                                                                                                              | Real product name in English matching the default UI; the repo represents the product, not the hiring process.                                       |
@@ -140,7 +140,7 @@ documentation before use.
 | i18n              | `next-intl` (`/en/...` (default) and `/pt-BR/...` routes, `proxy.ts`)                                                                         |
 | Database & ORM    | PostgreSQL 18 (local Docker, Neon in cloud), Prisma ORM + Prisma Migrate                                                                      |
 | Authentication    | Custom sessions: passwords with **argon2id** (`@node-rs/argon2`), random token stored as SHA-256 hash in DB, `httpOnly` cookie                |
-| API documentation | `@asteasolutions/zod-to-openapi` (OpenAPI 3.1 generated from Zod schemas) + Swagger UI                                                        |
+| API documentation | `@asteasolutions/zod-to-openapi` (OpenAPI 3.1 generated from Zod schemas) + Swagger UI (`swagger-ui-dist`, same origin)                       |
 | Logging           | `winston` (JSON on stdout, `correlationId`)                                                                                                   |
 | Code quality      | ESLint 9 (flat config), Prettier 3 + Tailwind plugin, Husky 9, lint-staged, `commit-msg` hook                                                 |
 | Testing           | Vitest + React Testing Library + jsdom, MSW, route tests against real PostgreSQL, Playwright + `@axe-core/playwright`                         |
@@ -232,7 +232,7 @@ Rules:
 ├── prisma/
 │   ├── schema.prisma
 │   ├── migrations/
-│   └── seed.ts                       # sample e-books (in English) + admin user (ADMIN_EMAIL/ADMIN_PASSWORD)
+│   └── seed.mts                      # `prisma db seed` entry → src/server/seed (catalog + admin user)
 ├── messages/
 │   ├── en.json                       # UI copy (default, reference for all keys)
 │   └── pt-BR.json                    # Brazilian Portuguese UI copy
@@ -260,14 +260,16 @@ Rules:
 │   │   │                             # state-machine.ts, status-map.ts, webhook-signature.ts
 │   │   ├── auth/                     # password.ts, session.ts, guards.ts
 │   │   ├── http/                     # route wrapper, error → HTTP, origin check, idempotency header
-│   │   └── db.ts                     # Prisma Client singleton
+│   │   ├── seed/                     # sample catalog + idempotent seedDatabase()
+│   │   └── db.ts                     # Prisma Client singleton (pg driver adapter)
+│   ├── generated/prisma/             # Prisma Client output (git-ignored, `prisma generate`)
 │   ├── schemas/                      # shared Zod schemas (UI, routes, OpenAPI)
 │   ├── openapi/                      # zod-to-openapi registry and document generator
 │   ├── components/
 │   │   ├── ui/                       # Origin UI components (button, input, card, badge, dialog, table…)
 │   │   ├── layout/                   # container, header, footer, locale switcher, skip link, status page
-│   │   └── catalog/ · cart/ · checkout/ · orders/ · payments/ · admin/
-│   ├── config/                       # site.ts: shell copy until next-intl lands (Phase 4)
+│   │   └── catalog/ · cart/ · checkout/ · orders/ · payments/ · admin/ · api-docs/
+│   ├── config/                       # site.ts: brand name, theme colour, source URL (never translated)
 │   ├── hooks/                        # focus trap, body scroll lock
 │   ├── stores/                       # Zustand (cart)
 │   ├── i18n/                         # routing.ts, request.ts, navigation.ts (next-intl)
@@ -276,7 +278,7 @@ Rules:
 │   └── test/                         # test helpers (MSW, factories, test DB)
 ├── tests/e2e/                        # Playwright
 ├── .github/workflows/                # ci.yml, build-push-deploy.yml, deploy-develop.yml, deploy-production.yml
-├── scripts/gcp-setup.sh
+├── scripts/                          # gcp-setup.sh, sign-webhook.mts (`npm run webhook:sign`)
 ├── Dockerfile · docker-compose.yaml
 ├── .claude/settings.json             # Claude Code permissions (allow / ask / deny)
 ├── components.json                   # shadcn/ui config (Origin UI, base-nova)
@@ -373,8 +375,12 @@ erDiagram
 
 Indexes: `orders (user_id, created_at desc)`, `orders (status)`, `payments (order_id)`,
 `payments (status, created_at desc)`, `payment_events (payment_id, created_at)`,
-`sessions (expires_at)`. Composite unique key `payments (idempotency_key, user_id)` via a
-denormalized `user_id` column or partial index (decided in Phase 2).
+`sessions (expires_at)`. Composite unique key `payments (user_id, idempotency_key)` through a
+**denormalized `payments.user_id`** column (decided in Phase 2: Prisma models it as a plain
+`@@unique`, while a partial index would live outside the schema). `provider_payment_id` is nullable
+(known only after the gateway answers), and `order_items (order_id, product_id)` is unique. `CHECK`
+constraints in the initial migration keep `price_cents`, `pages`, `total_cents`, `unit_price_cents`,
+`quantity`, and `amount_cents` positive.
 
 ### 6.4 Payment State Machine
 
@@ -489,7 +495,7 @@ as a secondary UI locale**.
 Reasons for this decision:
 
 - **International engineering standard.** English is the lingua franca of software development,
-  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix-web` is a public
+  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix_web` is a public
   product repository, writing all documentation and specifications in English makes the project
   immediately accessible to any engineer worldwide.
 - **End-to-end consistency.** Source code, Git commits, UI and API routes, API error codes and
@@ -567,7 +573,7 @@ back. Authentication uses the `session` cookie (`httpOnly`, `Secure`, `SameSite=
 | POST   | `/payments/{id}/simulate`             | owner (sandbox) | `{ outcome: approve \| decline \| expire \| cancel }`          | 200     | 400, 401, 403, 404, 409, 502, 503 |
 | POST   | `/payments/{id}/refund`               | admin           | Refunds an approved payment                                    | 200     | 401, 403, 404, 409, 502           |
 | GET    | `/admin/transactions`                 | admin           | All transactions (`status`, `from`, `to`, `email`, pagination) | 200     | 400, 401, 403                     |
-| POST   | `/webhooks/juntos-se-faz`             | HMAC signature  | Receives payment events (idempotent)                           | 200     | 400, 401                          |
+| POST   | `/webhooks/juntos-se-faz`             | HMAC signature  | Receives payment events (idempotent)                           | 200     | 400, 401, 409, 413, 415, 503      |
 | GET    | `/openapi.json`                       | public          | OpenAPI 3.1 document                                           | 200     | —                                 |
 | GET    | `/health` · `/ready` (outside `/api`) | public          | Liveness · readiness (database check)                          | 200     | 503 (`/ready`)                    |
 
@@ -596,7 +602,19 @@ Error format and HTTP status codes:
 | 422  | Business rule violation: empty cart, inactive product, invalid quantity             |
 | 429  | Rate limit exceeded (`Retry-After`)                                                 |
 | 502  | Gateway returned an unexpected error                                                |
-| 503  | Gateway unavailable, missing token, or gateway rate-limited                         |
+| 503  | Gateway unavailable, missing token, or gateway rate-limited; webhook secret unset   |
+
+**Webhook contract** (Phase 7). The gateway sends no webhooks (§5.2), so
+`POST /webhooks/juntos-se-faz` follows Shelfpix's own contract:
+`X-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">` keyed with
+`WEBHOOK_SECRET`, `t` within 300 s, several `v1` values accepted during a rotation. Body:
+`{ eventId, type: "payment.status_changed", data: { paymentId: <gateway id>, status: <gateway status> }, occurredAt }`.
+One transaction records `eventId` in `webhook_events` and applies the change through the state
+machine (event source `WEBHOOK`). Every handled event answers `200` with `outcome`: `applied`,
+`duplicate`, or `ignored` (unknown gateway payment, not recorded so a redelivery can still apply;
+status already current; or a forbidden transition). `401` `WEBHOOK_SIGNATURE_INVALID`, `409` when
+the payment changed concurrently (retry), `503` `WEBHOOK_NOT_CONFIGURED`. `npm run webhook:sign`
+prints a signed cURL command for manual tests.
 
 ## 8. Conventions
 
@@ -644,11 +662,11 @@ Error format and HTTP status codes:
 
 ## 9. Environments and Pipeline
 
-| Environment  | Source                       | Runtime                                                              | Database                | Pix simulation |
-| ------------ | ---------------------------- | -------------------------------------------------------------------- | ----------------------- | -------------- |
-| `local`      | working tree                 | Docker Compose (`web` + `db`)                                        | PostgreSQL in Compose   | enabled        |
-| `develop`    | `develop` branch             | Cloud Run `shelfpix-web-develop` (`moliveda-gcloudprojects-dev`)     | Neon (`develop` branch) | enabled        |
-| `production` | `main` branch (`vX.Y.Z` tag) | Cloud Run `shelfpix-web-production` (`moliveda-gcloudprojects-prod`) | Neon (`main` branch)    | enabled¹       |
+| Environment  | Source                       | Runtime                                                              | Database                          | Pix simulation |
+| ------------ | ---------------------------- | -------------------------------------------------------------------- | --------------------------------- | -------------- |
+| `local`      | working tree                 | Docker Compose (`web` + `db`)                                        | PostgreSQL in Compose             | enabled        |
+| `develop`    | `develop` branch             | Cloud Run `shelfpix-web-develop` (`moliveda-gcloudprojects-dev`)     | Neon `shelfpix`, branch `develop` | enabled        |
+| `production` | `main` branch (`vX.Y.Z` tag) | Cloud Run `shelfpix-web-production` (`moliveda-gcloudprojects-prod`) | Neon `shelfpix`, branch `main`    | enabled¹       |
 
 ¹ "Production" for this challenge is the live demo environment for evaluators and uses the staging
 gateway, so the simulation panel stays enabled and the UI shows a "sandbox environment" notice.
@@ -666,9 +684,9 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
 
 1. `ci.yml` on every PR to `develop`/`main` and on pushes to `main`, `develop`, `release/**`,
    `hotfix/**`: Prettier, ESLint, `tsc`, Vitest with ≥ 80% coverage, `npm audit --omit=dev`, Docker
-   build + `/health` smoke test, Playwright (Chromium). A PostgreSQL service container joins the
-   test job with the route tests (Phase 2). The aggregate `CI passed` job is the single required
-   status check. Pull requests never deploy.
+   build + `/health` smoke test, Playwright (Chromium). A PostgreSQL 18 service container backs the
+   integration tests (quality job) and the e2e job, which applies migrations first. The aggregate
+   `CI passed` job is the single required status check. Pull requests never deploy.
 2. After `CI passed`, a **push** to `develop` calls `deploy-develop.yml` and a push to `main` calls
    `deploy-production.yml`. Both use the reusable `build-push-deploy.yml`, which:
    1. authenticates to GCP through **Workload Identity Federation** (no static keys) and to Docker
@@ -678,15 +696,18 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
       pushes them to Docker Hub (D16) as `moliveda/shelfpix-web:<env>-<sha>` (+ moving `<env>`) and
       `moliveda/shelfpix-web-gate:<sha>` (+ `latest`);
    3. runs `prisma migrate deploy` against the environment's Neon database (`DIRECT_DATABASE_URL`,
-      falling back to `DATABASE_URL`); skipped until `prisma/schema.prisma` exists (Phase 2);
+      falling back to `DATABASE_URL`), active since Phase 2 added `prisma/schema.prisma`, then the
+      idempotent `npm run db:seed` (catalog upserted by slug; the admin only when `ADMIN_EMAIL` and
+      `ADMIN_PASSWORD` are set in the environment);
    4. `gcloud run deploy` by **image digest** with the runtime service account
       `shelfpix-web-runtime` (no project roles); env vars and secrets (D17) go through a temporary
       `--env-vars-file`, never the command line; `develop` adds the `gate` sidecar;
    5. smoke-tests the run.app URL: `/health` and `/ready` 200; on `develop`, `/` returns 401 without
       credentials, 200 with them, and carries `X-Robots-Tag`; on `production`, `/` returns 200.
 3. `deploy-production.yml` first checks that `v<package.json version>` is a new tag and, after the
-   deploy and smoke test, creates the tag and the GitHub Release (D18). It reports, without failing,
-   whether `https://shelfpix.moliveda.dev` already serves (DNS/certificate).
+   deploy and smoke test, creates the tag and the GitHub Release (D18; `0.x` versions are marked as
+   pre-releases, `1.0.0` and later as latest). It reports, without failing, whether
+   `https://shelfpix.moliveda.dev` already serves (DNS/certificate).
 4. CI runs on `main` and `develop` are never cancelled by a newer push, so a deployment cannot stop
    between its migrations and its rollout; each Cloud Run service also has its own deploy
    concurrency group.
@@ -696,9 +717,16 @@ shared Workload Identity pool `github-pool`, provider `github-provider` (restric
 `repository_owner == 'M-oliveda'`) and the `cicd-deployer-<suffix>` service accounts (already
 holding `roles/run.admin` and `roles/iam.serviceAccountUser`) are reused, not created.
 `scripts/gcp-setup.sh <develop|production>` (D14, run by the owner) enables the APIs, creates
-`shelfpix-web-runtime`, binds `attribute.repository/M-oliveda/shelfpix-web` to the deployer with
+`shelfpix-web-runtime`, binds `attribute.repository/M-oliveda/shelfpix_web` to the deployer with
 `roles/iam.workloadIdentityUser`, and, for production, maps `shelfpix.moliveda.dev` and prints the
 DNS records. There is no Artifact Registry (D16) and no Secret Manager (D17).
+
+**Neon.** One Free-plan project, `shelfpix` (`plain-haze-49000436`), in `aws-us-east-2` (Ohio, the
+Neon region closest to Cloud Run's `us-central1`), PostgreSQL 18, database `shelfpix`. The default
+branch `main` serves production and its copy-on-write child `develop` serves develop, so develop
+migrations and test data never touch the demo. The app uses each branch's pooled URL
+(`DATABASE_URL`, `-pooler` host) and `prisma migrate deploy` the direct one (`DIRECT_DATABASE_URL`).
+Computes scale to zero after 5 idle minutes (Free plan default).
 
 | GitHub Environment | GCP project (number)                             | Deployer service account                                                  | Cloud Run service         |
 | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------- |
@@ -738,7 +766,8 @@ repository secrets. Both services scale to zero (`min-instances 0`; max 2 on `de
 - **Security headers**: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, HSTS,
   `Permissions-Policy` (`src/lib/security-headers.ts`).
 - **Webhooks**: HMAC-SHA256 over the raw body, constant-time comparison, timestamp tolerance window,
-  deduplication by `event_id`.
+  deduplication by `event_id`. The payload is parsed only after the signature passes;
+  `WEBHOOK_SECRET` has at least 32 characters and is required outside `local`.
 - **Logs**: structured JSON with no passwords, tokens, cookies, full Pix codes, or email addresses;
   IDs and metadata only.
 - **Container**: non-root user (`app` and `gate`); basic-auth gate on non-production (§9);
@@ -804,7 +833,7 @@ Status: `[x]` done and verified · `[ ]` open.
       secondary UI locale (§6.2, §6.7, §7).
 - [x] Record D12 (Next.js route handlers instead of Express, §6.9), D13 (AGPL-3.0 license), and D14
       (`gcloud` setup script, no infrastructure-as-code tooling).
-- [ ] Review and approval of these documents by the owner.
+- [x] Review and approval of these documents by the owner.
 
 ### Phase 1 — Repository, Tooling, and Docker
 
@@ -814,16 +843,20 @@ step lists its files and the proposed commit message (§8.1). `package.json` and
 are introduced in step 2 with every Phase 1 dependency; later steps add only their configuration,
 scripts, and source files. Every commit waits for the owner's explicit confirmation (AGENTS.md §7).
 
-Working-tree status (2026-12-29): the files for all 19 steps exist and were verified together:
-`npm run lint` and `npm run typecheck` (host, Node 26), `npm run test:cov` (Docker, 100% coverage),
-`npm run test:e2e` on desktop and mobile Chromium (18 passed, axe included), the `app` image
-answering `/health` with 200, and the Compose `gate` profile returning 401 without credentials, 200
-with them, and 200 on `/health`. Nothing is committed yet.
+Status (2026-12-30): all 19 steps are committed and pushed to `M-oliveda/shelfpix_web` (public). The
+history departs from the table in three places: the hooks (step 6) and the CI, deploy, and
+`gcp-setup.sh` commits landed before the scaffold; steps 16–18 are a single commit (`96f432c`); and
+the steps were committed straight to `develop` rather than through a `feature/tooling` merge. `main`
+holds only the initial docs and license commits. Exit-criterion check from a fresh clone of
+`develop` (Docker): `docker compose up --build -d` started `web` and `db`; `/health`, `/ready`, and
+`/` returned 200; `npm run test:cov` passed 184 tests in 25 files with 100% coverage. On the host
+(Node 26.13.1), `format:check`, `lint`, and `typecheck` passed. `ci.yml` is green on `develop`
+(including the `app`/`gate` image builds and Playwright).
 
 | #   | Commit message                                                          | Files                                                                                                                                                                                                                         |
 | --- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `chore: :tada: initialize repository with project docs`                 | `README.md`, `MASTERPLAN.md`, `AGENTS.md`, `CLAUDE.md` (symlink), `.claude/settings.json` (agent permissions), `LICENSE` (AGPL-3.0), `.gitignore`, `.editorconfig`                                                            |
-| 2   | `build: :sparkles: scaffold next.js app with typescript and tailwind`   | `package.json`, `package-lock.json`, `.nvmrc`, `.npmrc`, `tsconfig.json`, `next.config.ts` (base), `src/app/globals.css`, `src/app/favicon.ico`, `src/app/icon.svg`, `public/.gitkeep`                                        |
+| 2   | `build: :sparkles: scaffold next.js app with typescript and tailwind`   | `package.json`, `package-lock.json`, `.nvmrc`, `.npmrc`, `tsconfig.json`, `next.config.ts` (base), `src/app/globals.css`, `src/app/favicon.ico`, `src/app/icon.svg`, `src/app/apple-icon.png`, `public/.gitkeep`              |
 | 3   | `build: :art: add prettier configuration`                               | `.prettierrc.json`, `.prettierignore`                                                                                                                                                                                         |
 | 4   | `build: :rotating_light: add eslint flat configuration`                 | `eslint.config.mjs`                                                                                                                                                                                                           |
 | 5   | `test: :white_check_mark: set up vitest with testing library and msw`   | `vitest.config.mts`, `vitest.setup.ts`, `src/test/*`, `src/lib/cn.ts` + test                                                                                                                                                  |
@@ -842,103 +875,293 @@ with them, and 200 on `/health`. Nothing is committed yet.
 | 18  | `build: :whale: add postgres service to docker compose`                 | `docker-compose.yaml` (`db`: PostgreSQL 18, volume, healthcheck), `.env.example` (`DATABASE_URL`)                                                                                                                             |
 | 19  | `ci: :construction_worker: add ci workflow`                             | `.github/workflows/ci.yml`                                                                                                                                                                                                    |
 
-- [ ] Steps 1–2 on `main`; create `develop`; create the public repository `M-oliveda/shelfpix-web`
-      and push both branches (owner action B3). Steps 3–19 on `feature/tooling`, merged into
-      `develop` with `--no-ff`.
-- [ ] Commits 1–19 (files ready in the working tree).
-- [ ] Protect `main` and `develop` (PR required, `CI passed` status check).
-- [ ] Green `ci.yml` on GitHub.
+- [x] Create the public repository `M-oliveda/shelfpix_web` with `main` and `develop`, and push both
+      branches (owner action B3). Done: steps landed directly on `develop` with no `feature/tooling`
+      merge (see the status note above).
+- [x] Commits 1–19. Done: steps 16–18 are combined into `96f432c`, and the order differs.
+- [x] Protect `main` and `develop` (PR required, `CI passed` status check). Done: repository
+      rulesets "Protect main", "Protect develop", and "Protect release tags" (`v*`).
+- [x] Green `ci.yml` on GitHub (run 52797227778 on `develop`, 2026-12-30).
 - **Exit criterion:** clean clone → `docker compose up --build` starts app + DB; `/health` returns
   200; hooks run on commit; CI is green.
 
 ### Phase 2 — Data Layer
 
-- [ ] Prisma: `schema.prisma` (§6.3), enums, indexes, `snake_case` `@@map`; initial migration.
-- [ ] `/ready` checks the database connection (503 when unreachable) with tests.
-- [ ] `server/db.ts` (singleton) and repositories (user, session, product, order, payment).
-- [ ] `prisma/seed.ts`: ~8 English e-books with local covers, admin user from `ADMIN_EMAIL`/
-      `ADMIN_PASSWORD`; `db:seed` script.
-- [ ] Integration testing infrastructure (test DB, cleanup between tests, factories).
+Status (2026-12-30): delivered on `feature/data-layer`. Prisma is pinned to **7.10.1** across
+`prisma`, `@prisma/client`, and `@prisma/adapter-pg`: the CLI's 8.0.1 has no matching client or
+adapter. Scoped npm `overrides` (`effect`, `mysql2`, `cross-spawn`) clear the advisories that the
+Prisma CLI's dependencies brought into `npm audit --omit=dev`. `password.ts` (argon2id) moved here
+from Phase 3 because the seed hashes the admin password. Added dependencies: `server-only` (required
+by §6.1) and `tsx` (dev; runs the seed with the `@/*` aliases).
+
+- [x] Prisma: `schema.prisma` (§6.3), enums, indexes, `snake_case` `@@map`; initial migration. Done:
+      `20261230175334_init` plus `CHECK` constraints; idempotency via `payments.user_id`.
+- [x] `/ready` checks the database connection (503 when unreachable) with tests. Done:
+      `health.service.ts` (`SELECT 1` with a 2 s timeout, logs only the error name); verified live
+      in Docker (200 → 503 with `db` stopped → 200).
+- [x] `server/db.ts` (singleton) and repositories (user, session, product, order, payment). Done:
+      plus `health.repository.ts`; payments use compare-and-set `transitionPaymentStatus`.
+- [x] `prisma/seed.mts`: 8 English e-books with generated SVG covers (`public/covers/`), admin user
+      from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (≥ 12 characters, both or neither); `db:seed` script.
+- [x] Integration testing infrastructure (test DB, cleanup between tests, factories). Done: Vitest
+      `unit`/`integration` projects, `<db>_test` database guarded by name, `TRUNCATE` before each
+      test, `src/test/factories.ts`; Postgres service in `ci.yml`.
 - **Exit criterion:** `docker compose exec web npx prisma migrate deploy && npm run db:seed`
-  succeeds on an empty database and is idempotent on repeat runs.
+  succeeds on an empty database and is idempotent on repeat runs. Verified 2026-12-30 in Docker on a
+  scratch database: two seed runs left 8 products with identical ids and prices and 1 admin.
 
 ### Phase 3 — Authentication
 
-- [ ] `password.ts` (argon2id), `session.ts` (create, validate, revoke), `requireUser` and
-      `requireRole("ADMIN")` guards, `Origin` check.
-- [ ] Routes `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me` with rate limiting and
-      tests (400/401/409/429).
-- [ ] Sign-up and sign-in screens (RHF + Zod), post-login redirect, user menu.
+Status (2026-12-30): delivered on `feature/complete-phase-3`. Owner choices for this phase: screens
+live at `/sign-in` and `/sign-up` with copy in `src/config/auth.ts` until `next-intl` moves them
+under `[locale]` (Phase 4); the forms call the API through a small `fetch` client, and TanStack
+Query arrives with polling in Phase 4/5; passwords need 12–128 characters; requests without `Origin`
+fall back to `Sec-Fetch-Site` and are allowed when neither header is present (non-browser clients).
+The shared HTTP layer (`src/server/http/`: route wrapper, error mapping, JSON body parsing, origin
+check, auth rate limits) is in place for every later endpoint. No dependencies added. The light
+`--destructive` token was darkened to red-700 because Origin UI's `#EF4444` fails WCAG AA for error
+text (found by axe in the new e2e test).
+
+- [x] `password.ts` (argon2id, done in Phase 2), `session.ts` (create, validate, revoke),
+      `requireUser` and `requireRole("ADMIN")` guards, `Origin` check. Done: also `getCurrentUser()`
+      for Server Components (behind `Suspense`, with `connection()` for Cache Components); 403 from
+      `requireRole` is covered by integration tests until admin routes land in Phase 6.
+- [x] Routes `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me` with rate limiting and
+      tests (400/401/409/429). Done: route tests against real PostgreSQL also cover 403 (origin),
+      413, 415, and 500; login checks against a dummy hash when the email is unknown, so timing does
+      not reveal which emails exist.
+- [x] Sign-up and sign-in screens (RHF + Zod), post-login redirect, user menu. Done: `?next=` is
+      limited to same-site paths; header with account menu streams behind `Suspense` and falls back
+      to signed-out if the database is unreachable; Playwright `tests/e2e/auth.spec.ts` (sign-up →
+      sign-out → sign-in, redirect, errors, axe, 320 px) on desktop and mobile.
+- **Verified 2026-12-30:** `test:cov` in Docker (60 files, 100% lines/branches/functions/
+  statements); `format:check`, `lint`, `typecheck` on the host (Node 26.13.1); Playwright desktop
+  - mobile (36 passed); `docker build --target app` answers `/health` 200; cURL against the Compose
+    dev server for 201/409/200/401/403/204. Keyboard use is covered by the e2e focus tests; a manual
+    keyboard pass is still open for the owner.
 - **Exit criterion:** sign-up, sign-in, and sign-out work in the UI; protected routes return
   401/403.
 
 ### Phase 4 — Catalog, Cart, Orders, and i18n
 
-- [ ] `next-intl` (`[locale]` routes, `proxy.ts`, `messages/en.json` and `pt-BR.json`), locale
-      switcher, key parity test.
-- [ ] Copy the further Origin UI components the screens need (e.g. dialog, select, table, sonner,
-      skeleton) into `src/components/ui/` with their tests.
-- [ ] Layout: header, footer, _skip link_, "sandbox environment" banner.
-- [ ] Catalog (search, pagination) and e-book detail page (Server Components).
-- [ ] Persisted Zustand cart; cart page.
-- [ ] `POST/GET /orders`, `GET /orders/{id}` with recalculated pricing and ownership checks;
-      checkout screen.
+Status (2026-12-30): delivered on `feature/complete-phase-4`. Owner choices for this phase: up to
+**5 copies per book** (quantity outside 1–5 is a 422), **no toast library** (`sonner` skipped;
+confirmations use inline `role="status"` messages). The `next-intl` wiring landed earlier in PR #5.
+No dependencies added. Business-rule failures use a new `UnprocessableError` (422) whose `details`
+carry ids only; the shared `parseQuery`/`parsePathParam` helpers validate query strings and path ids
+(a malformed id is a 404). The cart persists in `localStorage` (`shelfpix-cart`, version 1) with
+`skipHydration`, validates what it reads back, and syncs across tabs. CI now seeds the catalog
+before Playwright.
+
+- [x] `next-intl` (`[locale]` routes, `proxy.ts`, `messages/en.json` and `pt-BR.json`), locale
+      switcher, key parity test. Done: in `49cc6b4` (PR #5).
+- [x] Copy the further Origin UI components the screens need (e.g. dialog, select, table, sonner,
+      skeleton) into `src/components/ui/` with their tests. Done: skeleton, empty, alert, pagination
+      (+ the `shimmer` keyframes); Origin UI ships no tests for alert and pagination, so Shelfpix
+      wrote them. `native-select` was skipped (32 px touch target); dialog, select, and table wait
+      for Phases 5–6.
+- [x] Layout: header, footer, _skip link_, "sandbox environment" banner. Done: primary nav (catalog,
+      cart with item count), the banner inside the `banner` landmark, footer with source link.
+- [x] Catalog (search, pagination) and e-book detail page (Server Components). Done: GET search form
+      (works without JavaScript), previous/next pagination, `GET /products` and
+      `GET /products/{slug}`.
+- [x] Persisted Zustand cart; cart page.
+- [x] `POST/GET /orders`, `GET /orders/{id}` with recalculated pricing and ownership checks;
+      checkout screen. Done: checkout requires sign-in (`?next=/checkout`), sends only ids and
+      quantities, offers to remove unavailable items on 422, and opens a minimal order page
+      (`noindex`) that Phase 5 extends with Pix.
+- **Verified 2026-12-30:** `test:cov` in Docker (all files pass; 99.5% lines, 99% branches);
+  `format:check`, `lint`, `typecheck` on the host (Node 26.13.1); Playwright desktop + mobile (50
+  passed) and Firefox + WebKit (48 passed, 2 WebKit keyboard-walk tests skipped as before),
+  including the shop flow in both locales with axe and 320 px checks; `docker build --target app`
+  answers `/health` 200; cURL against the Compose dev server for 200/201/400/401/403/404/422.
+  Screens reviewed in screenshots at 320/768/1440 px; a manual keyboard pass is still open for the
+  owner.
 - **Exit criterion:** signed-in customer creates a `PENDING_PAYMENT` order through the UI in both
   locales.
 
 ### Phase 5 — Payment Integration
 
-- [ ] `IPaymentGateway`, `JuntosSeFazClient` (timeout, retry, error mapping), and
-      `FakePaymentGateway`; contract tests with MSW.
-- [ ] `state-machine.ts`, `status-map.ts` with tests for all transitions.
-- [ ] `PaymentService`: idempotent creation, simulation, refund, events recorded in the same
-      transaction.
-- [ ] Routes `POST /orders/{id}/payments`, `GET /payments/{id}`, `POST /payments/{id}/simulate`,
-      `POST /payments/{id}/refund` with tests.
-- [ ] Order page: Pix code with copy button, polled status (`role="status"`), sandbox panel, event
-      timeline, retry after failure, demo download link once paid.
-- [ ] Validate the full flow against the real staging gateway using the owner's token.
+Status (2026-12-30): back-end merged in PR #7 (`feature/complete-phase-5`); order page on
+`feature/order-payment-ui`. Owner choices for this phase: payment starts from an explicit **"Pay
+with Pix"** button (a page load never creates a charge), and paid orders link every book to **one
+static sample PDF** (`public/demo/shelfpix-sample.pdf`). No dependencies added. Order payloads now
+type payment and event statuses and event sources as enums. Origin UI's `success` badge measured
+2.35:1 on its tint, so the `PAID` order badge writes its text in the foreground colour (same
+approach as the focus outline, §6.6). Playwright runs with `PAYMENT_GATEWAY=fake`.
+
+- [x] `IPaymentGateway`, `JuntosSeFazClient` (timeout, retry, error mapping), and
+      `FakePaymentGateway`; contract tests with MSW. Done: in `f3961d0` and `4f98842` (PR #7).
+- [x] `state-machine.ts`, `status-map.ts` with tests for all transitions. Done: in `7b08028`.
+- [x] `PaymentService`: idempotent creation, simulation, refund, events recorded in the same
+      transaction. Done: in `644719a`, with integration tests against PostgreSQL.
+- [x] Routes `POST /orders/{id}/payments`, `GET /payments/{id}`, `POST /payments/{id}/simulate`,
+      `POST /payments/{id}/refund` with tests. Done: in `675f27b`.
+- [x] Order page: Pix code with copy button, polled status (`role="status"`), sandbox panel, event
+      timeline, retry after failure, demo download link once paid. Done: `OrderPayment` polls
+      `GET /payments/{id}` every 3 s while `PENDING` (paused in hidden tabs) and refreshes the
+      server-rendered badge when the order status moves; each click sends a fresh `Idempotency-Key`,
+      and only a request without an answer is retried, with the same key. Admins see status and
+      history without payment actions.
+- [x] Validate the full flow against the real staging gateway using the owner's token. Done
+      2026-12-30 in Compose (`PAYMENT_GATEWAY=juntos-se-faz`), driven through the UI: order A
+      pending → approved → `PAID`; order B declined → `PAYMENT_FAILED` → retried with a new key →
+      approved → `PAID`. Three charges with gateway ids (`payments_…`), two events each, six gateway
+      calls, no gateway warnings in the logs.
+- **Verified 2026-12-30:** `test:cov` in Docker (892 tests, 112 files; 99.4% statements, 98.0%
+  branches, 99.1% functions, 99.7% lines); `format:check`, `lint`, `typecheck` on the host (Node
+  26.13.1); Playwright on all six projects (156 passed, 4 WebKit keyboard-walk tests skipped as
+  before), including the payment flows in both locales with axe (skipped on Firefox only, see
+  `tests/e2e/browser-notes.ts`) and a 320 px check; `docker build --target app` answers `/health`
+  200 and serves the sample PDF. Payment screens reviewed in screenshots at 320/768/1440 px in both
+  locales; a manual keyboard pass is still open for the owner.
 - **Exit criterion:** an order reaches both `PAID` and `PAYMENT_FAILED` via the UI against the real
-  gateway.
+  gateway. Met on 2026-12-30 (orders above).
 
 ### Phase 6 — Order History and Admin Area
 
-- [ ] "My orders" with status and date-range filters (URL state) and pagination.
-- [ ] `GET /admin/transactions` and admin screen with TanStack Table, filters (status, date range,
-      email), and refund action.
-- **Exit criterion:** admin views and filters all transactions; regular customers receive 403.
+Status (2026-12-31): delivered on `feature/complete-phase-6`. Owner choices for this phase:
+**TanStack Table 9.3.8** (v9 API: `useTable`, `tableFeatures`, `table.FlexRender`; Origin UI's
+`data-table` targets v8, so it was not copied), **UTC calendar days** for date filters, an in-page
+"admins only" notice for customers (no experimental `forbidden()`), a throwaway e2e admin seeded in
+CI, and a **native select** sized to 44 px for status filters (Origin UI's `native-select`). Added
+dependency: `@tanstack/react-table` 9.3.8 (`npm audit --omit=dev` clean). A calendar-date `to` used
+to mean 00:00 UTC and dropped the rest of that day; the shared `src/schemas/date-range.ts` now reads
+it as the end of the day for both lists. Order references now use the **last** 8 characters of the
+UUIDv7 id: the first 8 are a timestamp that orders placed together share.
+
+- [x] "My orders" with status and date-range filters (URL state) and pagination. Done:
+      `/[locale]/orders` (Server Component calling `listMyOrders`), a GET filter form that works
+      without JavaScript and checks the range with the shared Zod schema when it can, hand-edited
+      URLs fall back to every order with a notice, generic `ListPagination` shared with the catalog,
+      and "My orders" in the account menu and on the order page.
+- [x] `GET /admin/transactions` and admin screen with TanStack Table, filters (status, date range,
+      email), and refund action. Done: route → `admin.service` → `listTransactions` (no Pix codes in
+      the payload); `/[locale]/admin/transactions` with React Hook Form filters held in the URL,
+      TanStack Query, loading/empty/error/success states, rows stacked as labelled cards below 1024
+      px, and a confirmed refund (Origin UI `alert-dialog`) announced in a live region. Origin UI
+      `table`, `alert-dialog`, and `native-select` copied with Shelfpix-written tests (Origin UI
+      ships none).
+- **Verified 2026-12-31:** `test:cov` in Docker (988 tests, 125 files; 99.46% statements, 97.49%
+  branches, 99.23% functions, 99.74% lines); `format:check`, `lint`, `typecheck` on the host (Node
+  26.13.1); Playwright on all six projects (211 passed, the 4 WebKit keyboard-walk tests skipped as
+  before), including order history and admin flows in both locales with axe and 320 px checks (admin
+  axe scans skipped on Firefox, `tests/e2e/browser-notes.ts`); `docker build --target app` answers
+  `/health` 200. Both screens reviewed in screenshots at 320/768/1440 px in both locales; a manual
+  keyboard pass is still open for the owner. OpenAPI registration of the new endpoint follows in
+  Phase 7.
+- **Exit criterion:** admin views and filters all transactions; regular customers receive 403. Met:
+  `route.int.test.ts` and `tests/e2e/admin.spec.ts` (403 from the API, "admins only" notice on the
+  screen).
 
 ### Phase 7 — OpenAPI, Swagger UI, and Webhook
 
-- [ ] `zod-to-openapi` registry in English covering all endpoints, parameters, schemas, examples,
-      status codes, cookie security scheme, and `Idempotency-Key` header; `GET /openapi.json`.
-- [ ] Swagger UI page at `/{locale}/api-docs` with "Try it out" (CSP updated); test validating the
-      generated specification.
-- [ ] `POST /webhooks/juntos-se-faz`: HMAC verification, timestamp tolerance, deduplication, tests
-      with signed payloads.
-- **Exit criterion:** every endpoint appears in Swagger UI and can be executed interactively.
+Status (2026-12-31): delivered on `feature/complete-phase-7`. Owner choices for this phase:
+**`swagger-ui-dist`** served from our own origin and wrapped in a Shelfpix component (not
+`swagger-ui-react`), **`@apidevtools/swagger-parser`** to validate the document, `WEBHOOK_SECRET`
+**required outside `local` only** (locally the webhook answers 503), a Stripe-style `t=…,v1=…`
+signature with a 300 s window and `200 ignored` for events that cannot apply, axe scans that
+**exclude only the Swagger UI subtree**, and a **`npm run webhook:sign`** helper. Added
+dependencies: `@asteasolutions/zod-to-openapi` 9.3.0 and `swagger-ui-dist` 5.36.0; dev
+`@apidevtools/swagger-parser` 13.1.1 and `openapi-types` 13.1.1 (`npm audit --omit=dev` clean).
+zod-to-openapi's `extendZodWithOpenApi` patches a different Zod copy than the app's (its CJS build),
+so components are named with Zod's own `.meta({ id })`, which it reads natively; `src/schemas`
+stayed free of OpenAPI calls. `applyTransition` moved to `services/payment-transition.ts` so the
+webhook can record its event and the status change in one transaction.
+
+- [x] `zod-to-openapi` registry in English covering all endpoints, parameters, schemas, examples,
+      status codes, cookie security scheme, and `Idempotency-Key` header; `GET /openapi.json`. Done:
+      `src/openapi/` (one file per area), 17 operations including `/health`, `/ready` and the
+      document itself; every error status lists its codes; examples are typed against the DTOs.
+- [x] Swagger UI page at `/{locale}/api-docs` with "Try it out" (CSP updated); test validating the
+      generated specification. Done: translated page with a footer link; no CSP change was needed
+      (same-origin assets, `validatorUrl: null`, no violations observed). Swagger UI's own `<main>`
+      elements become groups so the page keeps one main landmark. `document.test.ts` validates
+      against OpenAPI 3.1 and checks that the document lists exactly the exported route handlers.
+- [x] `POST /webhooks/juntos-se-faz`: HMAC verification, timestamp tolerance, deduplication, tests
+      with signed payloads. Done: contract in §7; signature checked over the raw body before
+      parsing; deduplication with `ON CONFLICT DO NOTHING` inside the status-change transaction
+      (concurrent deliveries apply once); unit, service and route tests with signed payloads.
+- **Verified 2026-12-31:** `test:cov` in Docker (1092 tests, 135 files; 99.42% statements, 97.4%
+  branches, 99.29% functions, 99.77% lines); `format:check`, `lint`, `typecheck` on the host (Node
+  26.13.1); Playwright on all six projects (241 passed, the 4 WebKit keyboard-walk tests skipped as
+  before), including `api-docs.spec.ts` in both locales with axe and a 320 px check;
+  `docker build --target app` answers `/health`, `/api/v1/openapi.json` and both `/api-docs` pages
+  with 200. In the browser, Try it out ran `GET /products`, sign-up then `GET /auth/me`, and a
+  webhook signed with `webhook:sign` (pasted under Authorize). A manual keyboard pass and a 768 px
+  review of the page are still open for the owner.
+- **Exit criterion:** every endpoint appears in Swagger UI and can be executed interactively. Met:
+  the document test ties Swagger UI to the route handlers, and Playwright executes public and
+  cookie-protected operations from it; the webhook runs from Swagger with a signature from
+  `npm run webhook:sign`.
 
 ### Phase 8 — Testing to the Coverage Gate
 
-- [ ] Coverage ≥ 80% in `test:cov`.
-- [ ] Playwright: approved purchase, declined purchase, admin flow, locale switching, zero axe
-      violations (desktop and mobile).
+Status (2026-12-31): delivered on `feature/complete-phase-8`, with the owner's scope cut to a
+full-journey spec and a viewport matrix (no shared axe helper refactor, mid-flow locale test, or
+extra keyboard walk). No new dependencies.
+
+- [x] Coverage ≥ 80% in `test:cov`. Done: 1093 tests in 135 files; 99.42% statements, 97.4%
+      branches, 99.29% functions, 99.77% lines. The `vitest.config.mts` exclusions are unchanged and
+      each still carries its justification.
+- [x] Playwright: approved purchase, declined purchase, admin flow, locale switching, zero axe
+      violations (desktop and mobile). Done: `purchase.spec.ts` covers sign-up → search → cart →
+      checkout → Pix → approve → `PAID` in "My orders", and the declined variant, entirely through
+      the UI in both locales with axe scans; the admin flow (`admin.spec.ts`) and locale switching
+      (`smoke.spec.ts`) were already covered.
 - [ ] Manual keyboard navigation check and viewport verification at 320/768/1440 px.
+  - Done: `viewports.spec.ts` opens every screen (catalog, book, cart, checkout, sign-in, sign-up,
+    order list, order with a pending Pix payment, admin transactions, API docs, 404) at 320, 768 and
+    1440 px in both locales: no sideways scroll, one level-1 heading, a skip link to `#main`. It
+    found a second `h1` on `/api-docs` (Swagger UI's title), now `aria-level="2"` like its `<main>`
+    elements (Chromium's accessibility tree confirms level 2).
+  - Open: the manual keyboard pass and viewport review by the owner, including the `/api-docs`
+    review left from Phase 7.
+- **Verified 2026-12-31:** `test:cov` in Docker (figures above); `format:check`, `lint`, `typecheck`
+  on the host (Node 26.13.1); Playwright on all five projects with the e2e admin (273 passed, 52
+  skipped by design: the matrix outside `desktop` and the 4 WebKit keyboard walks);
+  `docker build --target app` answers `/health` and `/en/api-docs` with 200.
 
 ### Phase 9 — Deployment
 
-- [ ] Neon: project with `develop` and `main` branches (owner action B4).
-- [ ] GCP: `scripts/gcp-setup.sh develop` and `scripts/gcp-setup.sh production` (owner action B5).
+- [x] Neon: project with `develop` and `main` branches (owner action B4).
+  - Done (2026-12-30, with the owner's approval): project `shelfpix` (`plain-haze-49000436`, Free
+    plan, `aws-us-east-2`, PostgreSQL 18), database `shelfpix` owned by `shelfpix_owner`; default
+    branch `main` (production) and its child `develop`. Pooled and direct connection strings were
+    piped from `neon connection-string` into the GitHub Environment secrets without being printed.
+- [x] GCP: `scripts/gcp-setup.sh develop` and `scripts/gcp-setup.sh production` (owner action B5).
+  - Done (2026-12-30, run with the owner's approval): APIs enabled, `shelfpix-web-runtime` present
+    with no project roles in both projects, `M-oliveda/shelfpix_web` bound to `cicd-deployer-dev`
+    and `cicd-deployer-prod`; a second run reports no changes.
+- [x] GitHub Environments (owner action B8).
+  - Done (2026-12-30): `develop` (branch rule `develop`) and `production` (branch rule `main`) with
+    `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
+  - Done (2026-12-30): every secret in §9 and Appendix A is set (names checked with
+    `gh secret list`; values never displayed).
 - [ ] Deploy workflows (`develop` → develop, `main` → production) running `prisma migrate deploy`.
   - Done (2026-12-29): `build-push-deploy.yml`, `deploy-develop.yml`, `deploy-production.yml`,
     deploy jobs in `ci.yml`, `scripts/gcp-setup.sh` (D16–D19). Verified locally: `actionlint`,
     `shellcheck`, Prettier; `app` (production build args) and `gate` images build; the `app`
     container answers `/health`, `/ready`, and `/` with 200; the script's binding check matches an
     existing principal (read-only `gcloud`).
-  - Open: first green run on GitHub, which needs owner actions B5, B7, and B8.
+  - Done (2026-12-31): first green develop deploy after the Phase 6 merge (`/health` and `/ready`
+    200, `/` 401 behind the gate).
+  - Done (2026-12-31): fixed the develop image build, broken since Phase 7 made `WEBHOOK_SECRET`
+    required outside `local`: `next build` validates the environment, so the Dockerfile's `builder`
+    stage now sets a build-only placeholder (it never reaches the `app` image). The CI Docker job
+    now builds the image as `production`, so this class of failure is caught on the pull request.
+    Hosted databases are seeded by the deploy (§9, step 3); the owner chose pipeline seeding.
+  - Done (2026-12-31): green develop deploy with these fixes (CI run on the PR #12 merge: every job,
+    the develop deploy, and its smoke test passed).
+  - Done (2026-12-31): `release/0.9.0` opened against `main` with the version bump; `0.x` releases
+    are published as GitHub pre-releases (owner decision 2026-12-31).
+  - Open: first production deploy when `release/0.9.0` merges, so the domain certificate is issued
+    before Phase 10's `release/1.0.0`.
 - [ ] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
       production deploy and add the printed DNS records (owner action B9).
-- [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow).
+- [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
+      `https://shelfpix.moliveda.dev`, so its purchase flow can only be tested there: the `run.app`
+      URL rejects state-changing requests with `403` (`Origin` check, §10).
 
 ### Phase 10 — Final README and Submission
 
@@ -977,12 +1200,16 @@ with them, and 200 on `/health`. Nothing is committed yet.
 | `BASIC_AUTH_PASSWORD`         | gate only | —                                              | NGINX gate password (secret, ≤ 72 characters)                       |
 | `GATE_PORT`                   | no        | `8080`                                         | Host port of the local gate (`--profile gate`)                      |
 
-¹ Required when `PAYMENT_GATEWAY=juntos-se-faz`. ² Required starting in Phase 7.
+¹ Required when `PAYMENT_GATEWAY=juntos-se-faz`. ² Required in `develop` and `production` (at least
+32 characters); locally the app boots without it and the webhook answers
+`503 WEBHOOK_NOT_CONFIGURED`.
 
 Hosted environments get `APP_ENV` and `NEXT_PUBLIC_SITE_URL` from the deploy workflow, and
 `DATABASE_URL`, `JSF_API_TOKEN`, and `WEBHOOK_SECRET` from GitHub Environment secrets (D17); unset
 secrets are not passed. The basic-auth gate on `develop` reads `BASIC_AUTH_USERNAME` and
-`BASIC_AUTH_PASSWORD` from the same environment. Deployment-only settings (§9):
+`BASIC_AUTH_PASSWORD` from the same environment. The deploy's seed step also reads the optional
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` Environment secrets; without them it seeds only the catalog.
+Deployment-only settings (§9):
 
 | Name                             | Where                       | Description                                                     |
 | -------------------------------- | --------------------------- | --------------------------------------------------------------- |

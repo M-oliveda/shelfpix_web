@@ -50,6 +50,7 @@ payment gateway integration, code organization, security, and error handling.
     - [Why Our Database Is the Source of Truth](#why-our-database-is-the-source-of-truth)
   - [API Documentation (Swagger UI)](#api-documentation-swagger-ui)
     - [Testing the API via Swagger UI](#testing-the-api-via-swagger-ui)
+    - [Webhook](#webhook)
     - [cURL Example](#curl-example)
   - [Testing](#testing)
   - [Scripts](#scripts)
@@ -77,8 +78,9 @@ payment gateway integration, code organization, security, and error handling.
   machine, and an audit event timeline.
 - Real-time payment status polling and an interactive simulation panel (approve, decline, expire,
   cancel).
-- Order history with status and date-range filters.
-- Admin area listing all transactions with filters and a refund action.
+- Order history (**My orders**) with status and date-range filters kept in the URL, and pagination.
+- Admin area (**Transactions**) listing every payment attempt with filters (status, date range,
+  customer email) and a confirmed refund action.
 - Bilingual UI (`en` default / `pt-BR`), responsive and accessible.
 - Versioned REST API (`/api/v1`) documented with OpenAPI 3.1 and Swagger UI.
 
@@ -141,7 +143,7 @@ src/openapi/       OpenAPI document generation
 src/components/    UI components
 src/stores/        client state (shopping cart)
 src/hooks/         reusable React hooks (focus trap, scroll lock)
-src/config/        static shell copy (moves to messages/ in Phase 4)
+src/config/        locale-independent constants (brand name, theme colour, source URL)
 .claude/           Claude Code permissions (allow / ask / deny)
 components.json    shadcn/ui config for Origin UI (base-nova)
 src/lib/           env, logger, security headers, money formatting
@@ -162,22 +164,25 @@ _Full updated directory tree: to be filled in Phase 10._
 
 ### With Docker (Recommended)
 
-_Final commands to be confirmed in Phase 1._
+_Confirmed in Phase 2: the commands below take an empty database to a seeded one, and the seed can
+be re-run safely._
 
 ```bash
 git clone https://github.com/M-oliveda/shelfpix_web.git
-cd shelfpix-web
+cd shelfpix_web
 cp .env.example .env                                  # fill in JSF_API_TOKEN and ADMIN_*
 docker compose up --build -d                          # app + PostgreSQL
 docker compose exec web npx prisma migrate deploy     # create database tables
 docker compose exec web npm run db:seed               # sample e-books + admin user
 ```
 
-Open `http://localhost:3000`. Quick health check: `curl -i http://localhost:3000/health`.
+Open `http://localhost:3000`. Quick checks: `curl -i http://localhost:3000/health` (liveness) and
+`curl -i http://localhost:3000/ready` (200 once PostgreSQL answers, 503 otherwise).
 
 ### Without Docker
 
-_To be confirmed in Phase 1._
+_`npm ci` generates the Prisma Client (`postinstall`). Prisma 7 does not read `.env` itself, so
+`prisma.config.ts` loads it for the CLI (variables already set take precedence)._
 
 ```bash
 nvm use
@@ -230,15 +235,31 @@ The images are built by GitHub Actions and published on Docker Hub (`moliveda/sh
 - Tables: `users`, `sessions`, `products`, `orders`, `order_items`, `payments`, `payment_events`,
   `webhook_events`. All monetary values are stored in **integer cents**.
 - Entity-relationship diagram: [`MASTERPLAN.md` §6.3](./MASTERPLAN.md#63-data-model).
+- **Prisma ORM 7** with the `pg` driver adapter (`@prisma/adapter-pg`). The client is generated into
+  `src/generated/prisma` (git-ignored) by `npm ci`, by the Docker build, and when the `web`
+  container starts. Configuration lives in `prisma.config.ts`.
+- Constraints Prisma's schema language cannot express (positive prices, totals, quantities, and
+  amounts) are `CHECK` constraints in the initial migration.
+- Payment idempotency keys are unique **per user**: `payments.user_id` is copied from the order so
+  `(user_id, idempotency_key)` can be a plain unique index.
 
-| Task                   | Command                     |
-| ---------------------- | --------------------------- |
-| Apply migrations       | `npx prisma migrate deploy` |
-| Create migration (dev) | `npx prisma migrate dev`    |
-| Seed sample data       | `npm run db:seed`           |
-| Open Prisma Studio     | `npx prisma studio`         |
+Run these inside the container (`docker compose exec web …`):
 
-_Seed commands and sample admin credentials: to be confirmed in Phase 2._
+| Task                   | Command                                 |
+| ---------------------- | --------------------------------------- |
+| Apply migrations       | `npm run db:deploy`                     |
+| Create migration (dev) | `npm run db:migrate -- --name <change>` |
+| Seed sample data       | `npm run db:seed`                       |
+| Regenerate the client  | `npm run db:generate`                   |
+| Open Prisma Studio     | `npm run db:studio` (from the host)     |
+
+**Seed.** `npm run db:seed` upserts 8 sample e-books (English titles, fictional authors, generated
+SVG covers in `public/covers/`) and, when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set, an `ADMIN`
+account with that email and password. There are no default admin credentials: you choose them in
+`.env`. The password must be at least 12 characters; if only one of the two variables is set, or a
+value is invalid, the seed stops and names the variable. With neither set, it seeds the catalog and
+skips the admin with a warning. Re-running the seed is safe: products are matched by slug, and the
+admin by email (a changed `ADMIN_PASSWORD` takes effect on the next run).
 
 ## Environment Variables
 
@@ -264,7 +285,7 @@ missing (never its value).
 | `JSF_API_TOKEN`               | yes\*    | —                                              | Gateway Bearer token                                        |
 | `JSF_TIMEOUT_MS`              | no       | `8000`                                         | Timeout for gateway requests (ms)                           |
 | `PAYMENTS_SIMULATION_ENABLED` | no       | `true`                                         | Enables the sandbox simulation panel                        |
-| `WEBHOOK_SECRET`              | yes      | —                                              | Webhook HMAC signing secret                                 |
+| `WEBHOOK_SECRET`              | yes†     | —                                              | Webhook HMAC signing secret (32+ characters)                |
 | `SESSION_TTL_DAYS`            | no       | `7`                                            | Session lifetime in days                                    |
 | `AUTH_RATE_LIMIT_MAX`         | no       | `10`                                           | Login/sign-up attempts per window                           |
 | `AUTH_RATE_LIMIT_WINDOW_MS`   | no       | `600000`                                       | Rate-limit window duration (ms)                             |
@@ -274,7 +295,9 @@ missing (never its value).
 | `BASIC_AUTH_PASSWORD`         | gate     | —                                              | NGINX gate password (max. 72 chars)                         |
 | `GATE_PORT`                   | no       | `8080`                                         | Host port of the local gate                                 |
 
-\* Required when `PAYMENT_GATEWAY=juntos-se-faz`.
+\* Required when `PAYMENT_GATEWAY=juntos-se-faz`. † Required in `develop` and `production`; locally
+the app boots without it and the webhook answers `503 WEBHOOK_NOT_CONFIGURED`. Generate one with
+`openssl rand -hex 32`.
 
 ## Payment Gateway and Flow
 
@@ -292,16 +315,27 @@ _Cost: to be updated (no charges incurred so far)._
 
 1. The customer checks out the cart; the UI sends `POST /api/v1/orders`. The server **recalculates
    all prices** from the database and creates a `PENDING_PAYMENT` order.
-2. The UI calls `POST /api/v1/orders/{id}/payments` with an **`Idempotency-Key`** header. The
-   back-end calls `POST /payments` on the gateway (amount, `BRL`, order reference, `pix` method),
-   persists the `PENDING` payment, and returns the Pix code.
-3. The order page displays the Pix code and polls `GET /api/v1/payments/{id}` every few seconds
-   until a terminal status is reached.
+2. On the order page the customer chooses **Pay with Pix**: the UI calls
+   `POST /api/v1/orders/{id}/payments` with a fresh **`Idempotency-Key`** (a UUID per click; a
+   request that never got an answer is retried once with the same key). The back-end calls
+   `POST /payments` on the gateway (amount, `BRL`, order reference, `pix` method), persists the
+   `PENDING` payment, and returns the Pix code.
+3. The order page shows the Pix code with a **copy button** and polls `GET /api/v1/payments/{id}`
+   every 3 seconds (paused while the tab is hidden) until a final status. Each change is announced
+   in a `role="status"` region, and an **event timeline** lists every attempt's status changes.
 4. In the **Sandbox** panel, the customer approves, declines, expires, or cancels the payment. The
    back-end validates the transition through the state machine, triggers the matching gateway action
    (`/payments/{id}/approve`, `/decline`…), and updates the payment, order, and audit log **in a
-   single transaction**.
-5. An administrator can refund approved payments.
+   single transaction**. A declined, failed, or expired payment offers **Try again** with a new Pix
+   code; a paid order shows a **demo download** link per book (every link serves the same sample
+   PDF, `public/demo/shelfpix-sample.pdf`, since real file delivery is out of scope).
+5. Customers follow their orders under **My orders** (`/orders`), filtered by status and date range
+   (the filters live in the URL, so a link or a reload keeps them).
+6. An administrator opens **Transactions** (`/admin/transactions`): every payment attempt across all
+   customers, filtered by payment status, date range, and part of the customer's email. **Refund**
+   on an approved payment asks for confirmation, calls `POST /api/v1/payments/{id}/refund`, and
+   moves the payment and its order to `REFUNDED`. Customers who open the screen see an "admins only"
+   notice, and the API answers them with `403`.
 
 ```mermaid
 sequenceDiagram
@@ -354,31 +388,180 @@ is built and tested so the app is ready when the gateway emits real webhook even
 - **Swagger UI:** `http://localhost:3000/en/api-docs` (or `/pt-BR/api-docs`)
 - **OpenAPI 3.1 (JSON):** `http://localhost:3000/api/v1/openapi.json`
 
-The specification is generated in English from the same Zod schemas that validate incoming requests
-and covers all endpoints, parameters, schemas, request/response examples, and HTTP status codes.
+The specification is generated in English (`src/openapi/`) from the same Zod schemas that validate
+incoming requests, and covers every endpoint: parameters, schemas, request and response examples,
+every status code with its error codes, the `session` cookie scheme, the required `Idempotency-Key`
+header, and the webhook signature scheme. A test validates it against the OpenAPI 3.1 rules and
+checks that it lists exactly the routes the handlers implement, so a new endpoint cannot ship
+undocumented. Swagger UI is served from our own origin (`swagger-ui-dist`, loaded only on that
+page), so the Content Security Policy did not need to change; the page around it is translated,
+while the reference itself is English, like the API.
 
 ### Testing the API via Swagger UI
 
-1. Open Swagger UI.
-2. Execute `POST /api/v1/auth/login` with the seeded admin account (or create an account via
-   `/auth/register`). The browser stores the session cookie automatically.
-3. Use **Try it out** on the remaining endpoints: `GET /products` → `POST /orders` →
-   `POST /orders/{id}/payments` → `POST /payments/{id}/simulate`.
+1. Open Swagger UI (also linked in the footer of every page).
+2. Execute `POST /api/v1/auth/register` (or `/auth/login` with the seeded admin) with **Try it
+   out**. The response sets the `session` cookie, and the browser sends it with every later request:
+   there is nothing to fill in under **Authorize** for these routes.
+3. Continue with `GET /products` → `POST /orders` → `POST /orders/{id}/payments` (any 8–128
+   character `Idempotency-Key`, for example a UUID) → `POST /payments/{id}/simulate` →
+   `GET /payments/{id}`. Admin routes need the admin session.
+4. For the webhook, see [Webhook](#webhook) below.
+
+### Webhook
+
+`POST /api/v1/webhooks/juntos-se-faz` receives payment status changes. The Juntos Se Faz sandbox
+sends no webhooks today, so the receiver follows Shelfpix's own documented contract and is ready for
+when it does:
+
+- **Signature:** `X-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`,
+  keyed with `WEBHOOK_SECRET`, compared in constant time over the raw bytes received. `t` must be
+  within 5 minutes of the server clock (replay window). Several `v1` values may be sent while a
+  secret is rotated.
+- **Body:**
+  `{ "eventId", "type": "payment.status_changed", "data": { "paymentId": "<gateway id>", "status": "approved" | … }, "occurredAt" }`.
+- **Processing:** one transaction records `eventId` in `webhook_events` (deduplication) and moves
+  the payment, its order and its audit trail (event source `WEBHOOK`) through the same state machine
+  as every other change. Answers: `200` with `outcome` `applied`, `duplicate` (already processed) or
+  `ignored` (unknown gateway payment, status already current, or a forbidden transition; logged as a
+  warning); `400` invalid JSON or event (checked only after the signature); `401`
+  `WEBHOOK_SIGNATURE_INVALID`; `409` when the payment changed at the same moment (retry); `413`,
+  `415`; `503` `WEBHOOK_NOT_CONFIGURED` when no secret is set.
+
+To send a signed event by hand, print a ready-made cURL command (the secret itself is never shown):
+
+```bash
+# <gateway payment id> is the payment's provider id (payments_…), not Shelfpix's id
+docker compose exec web npm run webhook:sign -- <gateway payment id> approved
+```
+
+In Swagger UI, paste the printed signature under **Authorize → webhookSignature** and the printed
+body, unchanged, as the request body; the signature is valid for 5 minutes.
 
 ### cURL Example
 
-_To be added in Phase 7 with live examples._
+Authentication (Phase 3). The session lives in an `httpOnly` cookie, so keep a cookie jar between
+calls. cURL sends no `Origin` header, which the CSRF check allows for non-browser clients
+([Security](#security)).
+
+```bash
+# Create an account (201) and store the session cookie
+curl -i -c cookies.txt -X POST http://localhost:3000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Ada Lovelace","email":"ada@example.com","password":"correct horse battery"}'
+
+# Sign in (200) · current user (200) · sign out (204)
+curl -i -c cookies.txt -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"ada@example.com","password":"correct horse battery"}'
+curl -i -b cookies.txt http://localhost:3000/api/v1/auth/me
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
+```
+
+Catalog and orders (Phase 4). Prices are integer cents (BRL). An order takes only product ids and
+quantities (1–5 copies per book): the server reads every price from the database, so a price sent by
+the client is ignored.
+
+```bash
+# Catalog: search by title or author, paginated (200) · one product (200, or 404)
+curl -s "http://localhost:3000/api/v1/products?q=pix&page=1&pageSize=12"
+curl -s http://localhost:3000/api/v1/products/pix-in-practice
+
+# Create a PENDING_PAYMENT order from cart lines (201) — sign in first (cookies.txt)
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/orders \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"productId":"<product id>","quantity":2}]}'
+
+# My orders, filtered and paginated (200) · one order with items and payments (200)
+curl -s -b cookies.txt "http://localhost:3000/api/v1/orders?status=PENDING_PAYMENT&from=2026-12-01"
+curl -s -b cookies.txt http://localhost:3000/api/v1/orders/<order id>
+```
+
+Pix payments (Phase 5). Only the order's owner starts or simulates a payment; refunds are for
+admins. Repeating a request with the same `Idempotency-Key` returns the same payment (`200`).
+
+```bash
+# Start a Pix payment for an order (201; 200 when the key is repeated)
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/orders/<order id>/payments \
+  -H "Idempotency-Key: $(uuidgen)"
+
+# Current status, from our database (200) · sandbox outcome: approve | decline | expire | cancel
+curl -s -b cookies.txt http://localhost:3000/api/v1/payments/<payment id>
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/payments/<payment id>/simulate \
+  -H "Content-Type: application/json" -d '{"outcome":"approve"}'
+
+# Refund an approved payment (admin session only)
+curl -i -b admin-cookies.txt -X POST http://localhost:3000/api/v1/payments/<payment id>/refund
+```
+
+Admin area (Phase 6). Sign in with the seeded admin (`ADMIN_EMAIL`/`ADMIN_PASSWORD`) into its own
+cookie jar; customers get `403`.
+
+```bash
+curl -i -c admin-cookies.txt -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" -d '{"email":"<ADMIN_EMAIL>","password":"<ADMIN_PASSWORD>"}'
+
+# Every payment attempt (200): status, from/to (UTC calendar dates, both days included),
+# part of the customer's email (case-insensitive), page and pageSize (max. 100)
+curl -s -b admin-cookies.txt \
+  "http://localhost:3000/api/v1/admin/transactions?status=APPROVED&from=2026-12-01&to=2026-12-31&email=ana"
+```
+
+Errors use one format, `{ "error": { "code", "message", "details?", "correlationId" } }`: `400`
+(`VALIDATION_FAILED` with `details.fieldErrors`, `INVALID_JSON`, a missing or malformed
+`Idempotency-Key`), `401` (`UNAUTHENTICATED`, `INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`,
+`FORBIDDEN` for another customer's order or payment, or a customer on an admin route), `404`
+(`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`, `PAYMENT_NOT_FOUND`, `SIMULATION_DISABLED`), `409`
+(`EMAIL_TAKEN`, `ORDER_ALREADY_PAID`, `ORDER_NOT_PAYABLE`, `PAYMENT_IN_PROGRESS`,
+`PAYMENT_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`, `PAYMENT_INVALID_TRANSITION` with
+`details.from`/`details.to`), `413`, `415`, `422` (`ORDER_EMPTY`, `ORDER_INVALID_QUANTITY`,
+`PRODUCT_UNAVAILABLE` with `details.productIds`), `429` (`RATE_LIMITED` with `Retry-After`), `502`
+(`GATEWAY_ERROR`), and `503` (`GATEWAY_UNAVAILABLE`, `GATEWAY_NOT_CONFIGURED`). Swagger UI lists the
+codes each endpoint can return. The webhook adds `WEBHOOK_SIGNATURE_INVALID` (`401`) and
+`WEBHOOK_NOT_CONFIGURED` (`503`).
 
 ## Testing
 
-_Commands and results to be confirmed in Phase 8._
+Latest full run (2026-12-31): **1093 Vitest tests** in 135 files with **99.42% statements, 97.4%
+branches, 99.29% functions, and 99.77% lines** (gate: 80% each), and **273 Playwright tests** passed
+on all five browser projects (52 skipped by design, see below).
 
-| Type                      | Command                    | Notes                                         |
-| ------------------------- | -------------------------- | --------------------------------------------- |
-| Unit and component        | `npm test`                 | Vitest + React Testing Library                |
-| Coverage (80% gate)       | `npm run test:cov`         | Report written to `coverage/`                 |
-| Integration (routes + DB) | `npm run test:integration` | Requires the PostgreSQL service from Compose  |
-| End-to-end                | `npm run test:e2e`         | Playwright + axe; uses `PAYMENT_GATEWAY=fake` |
+| Type                      | Command                                | Notes                                         |
+| ------------------------- | -------------------------------------- | --------------------------------------------- |
+| All Vitest tests          | `npm test`                             | Runs the `unit` and `integration` projects    |
+| Unit and component        | `npx vitest run --project unit`        | Vitest + React Testing Library (jsdom)        |
+| Integration (routes + DB) | `npx vitest run --project integration` | Real PostgreSQL; needs the Compose `db`       |
+| Coverage (80% gate)       | `npm run test:cov`                     | Report written to `coverage/`                 |
+| End-to-end                | `npm run test:e2e`                     | Playwright + axe; uses `PAYMENT_GATEWAY=fake` |
+
+**Integration tests** (`*.int.test.ts`) run against a separate `<database>_test` database (for
+example `shelfpix_test`) on the same server, so they never touch your dev data. The name is derived
+from `DATABASE_URL` (or set `TEST_DATABASE_URL`). Without either, the tests use the Compose `db` on
+`localhost:5432`. Before the run, Vitest creates the database if needed and applies the migrations.
+Every table is emptied before each test, and the files run one at a time. As a safeguard, the run
+refuses any database whose name does not end in `_test`.
+
+**End-to-end tests** browse the seeded catalog, so run `npm run db:seed` on the database in
+`DATABASE_URL` first (CI does this after `db:deploy`). Playwright starts the app with
+`PAYMENT_GATEWAY=fake`, so the payment flows (paid, declined then retried, expired, cancelled, and a
+change picked up by polling) never reach the real gateway. `purchase.spec.ts` walks the whole
+journey through the UI in both locales: sign up, search, add to cart, check out, pay with Pix, then
+approve (or decline) and find the order in "My orders". `viewports.spec.ts` opens every screen at
+320, 768, and 1440 px in both locales and checks for sideways scrolling, a single level-1 heading,
+and the skip link; it sets its own widths, so it runs on the `desktop` project only (the other
+projects report it as skipped, like the WebKit keyboard walks). On Firefox the payment spec skips
+its axe scans, because Playwright's Firefox build crashes the page when axe scans the payment panel;
+Chromium and WebKit still scan every payment screen (`tests/e2e/browser-notes.ts`); the admin spec
+does the same for its screen. Scans leave out Base UI's hidden dialog focus guards, which WebKit
+exposes as unnamed buttons.
+
+The **admin e2e flows** sign in as the seeded admin, read from `E2E_ADMIN_EMAIL` and
+`E2E_ADMIN_PASSWORD`; without them those tests are skipped. Seed an admin with the same values
+first, for example
+`docker compose exec -e ADMIN_EMAIL=e2e-admin@example.test -e ADMIN_PASSWORD=e2e-admin-password web npm run db:seed`,
+then run
+`E2E_ADMIN_EMAIL=e2e-admin@example.test E2E_ADMIN_PASSWORD=e2e-admin-password npm run test:e2e`. CI
+uses these same throwaway values.
 
 ## Scripts
 
@@ -391,12 +574,16 @@ _Commands and results to be confirmed in Phase 8._
 | `npm run format`       | Formats the codebase with Prettier                        |
 | `npm run format:check` | Checks formatting without writing                         |
 | `npm run typecheck`    | Generates route types and runs `tsc --noEmit`             |
-| `npm test`             | Vitest unit and component tests                           |
+| `npm test`             | Vitest unit, component, and integration tests             |
 | `npm run test:watch`   | Vitest in watch mode                                      |
 | `npm run test:cov`     | Vitest with coverage (fails below 80%)                    |
 | `npm run test:e2e`     | Playwright end-to-end and axe tests on a production build |
-
-_Database scripts (`db:seed`) are added in Phase 2._
+| `npm run db:generate`  | Generates the Prisma Client (also runs on `npm install`)  |
+| `npm run db:migrate`   | Creates and applies a migration (`prisma migrate dev`)    |
+| `npm run db:deploy`    | Applies pending migrations (`prisma migrate deploy`)      |
+| `npm run db:seed`      | Seeds the sample catalog and the admin user (idempotent)  |
+| `npm run db:studio`    | Opens Prisma Studio                                       |
+| `npm run webhook:sign` | Prints a signed cURL command for the payment webhook      |
 
 ## Environments and Deployment
 
@@ -417,10 +604,15 @@ a quiet period takes a few seconds (cold start).
 - After `CI passed` on a **push** to `develop` or `main`, the reusable `build-push-deploy.yml`
   authenticates to Google Cloud with Workload Identity Federation (no stored keys), builds the image
   for that environment, pushes it to Docker Hub, runs `prisma migrate deploy` against the
-  environment's Neon database, deploys to Cloud Run by image digest, and smoke-tests the result.
+  environment's Neon database, seeds the sample catalog (idempotent, see **Seed** above), deploys to
+  Cloud Run by image digest, and smoke-tests the result.
 - On `main`, `deploy-production.yml` also requires a new `package.json` version and, once the smoke
-  test passes, creates the `v<version>` tag and its GitHub Release. Merging `release/1.0.0` into
-  `main` therefore publishes `v1.0.0`.
+  test passes, creates the `v<version>` tag and its GitHub Release. `0.x` versions are published as
+  pre-releases (the early `release/0.9.0` proves the production pipeline and the custom domain);
+  merging `release/1.0.0` into `main` publishes `v1.0.0` as the latest release.
+- Production is built for `https://shelfpix.moliveda.dev`, so state-changing requests (sign-in,
+  checkout, payments) are accepted only there: the `run.app` URL rejects them with `403` by the
+  `Origin` check. Use the custom domain for the demo.
 
 **One-time setup (owner).**
 
@@ -433,7 +625,8 @@ a quiet period takes a few seconds (cold start).
    `production` (branch `main`) with the variables `GCP_PROJECT_ID`, `GCP_REGION`,
    `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT` and the secrets `DATABASE_URL`,
    `DIRECT_DATABASE_URL`, `JSF_API_TOKEN`, `WEBHOOK_SECRET` (plus `BASIC_AUTH_USERNAME` and
-   `BASIC_AUTH_PASSWORD` on `develop`).
+   `BASIC_AUTH_PASSWORD` on `develop`). Optionally add `ADMIN_EMAIL` and `ADMIN_PASSWORD` so the
+   deploy's seed step also creates the admin; without them it seeds only the catalog.
 3. After the first production deploy, run `scripts/gcp-setup.sh production` again to map
    `shelfpix.moliveda.dev`, and add the DNS records it prints.
 
@@ -444,12 +637,23 @@ Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline)
 - Server-only secrets: `.env` locally (excluded from Git), GitHub Environment secrets injected into
   Cloud Run at deploy time; GitHub Actions reaches Google Cloud through Workload Identity
   Federation, with no stored service account keys.
-- Passwords hashed with argon2id; sessions use a random token, SHA-256 hash in the database, and
-  `httpOnly` + `SameSite=Lax` cookies.
-- `Origin` header validation on state-mutating requests; server-side authorization by resource owner
-  and role.
-- Zod validation on both front-end and back-end; order prices are always recalculated on the server.
-- Rate limiting on authentication and payment creation endpoints.
+- Passwords hashed with argon2id (12–128 characters for new accounts). Sign-in verifies against a
+  dummy hash when the email is unknown, so timing does not reveal which emails have accounts, and
+  both failures return the same `INVALID_CREDENTIALS`.
+- Sessions: 32 random bytes in an `httpOnly`, `SameSite=Lax` cookie (`Secure` outside local), only
+  the SHA-256 hash stored, 7-day TTL; expired sessions are deleted on sight and logout deletes the
+  session.
+- CSRF: state-changing requests must come from the site's own `Origin`; without `Origin`, a
+  cross-site `Sec-Fetch-Site` is rejected; clients sending neither (cURL) hold no victim cookie and
+  are allowed. Server-side authorization by resource owner and role (`requireUser`, `requireRole`).
+- Zod validation on both front-end and back-end (shared schemas in `src/schemas/`); JSON bodies are
+  capped at 16 KiB and must be `application/json`; order prices are always recalculated on the
+  server.
+- Post-sign-in `?next=` redirects only accept same-site paths (no open redirects).
+- Rate limiting on authentication (per endpoint and client IP) and payment creation endpoints.
+- Webhook: HMAC-SHA256 signature over the raw body, constant-time comparison, 5-minute timestamp
+  window against replays, deduplication by event id in the same transaction as the status change,
+  and the payload is parsed only after the signature passes.
 - Security headers (CSP, HSTS, `X-Frame-Options`…); non-root container users.
 - NGINX basic-auth gate in front of non-production deployments (never indexed by search engines).
 - Structured JSON logs with no passwords, tokens, cookies, or personal data.
@@ -458,6 +662,36 @@ Full details: [`MASTERPLAN.md` §9](./MASTERPLAN.md#9-environments-and-pipeline)
 
 _To be expanded throughout development._ Initial owner decisions are recorded in
 [`MASTERPLAN.md` §3](./MASTERPLAN.md#3-owner-decisions).
+
+Known limitations so far:
+
+- **Rate limiting is in-memory and per instance**, keyed on the first `X-Forwarded-For` address,
+  which clients can spoof; Cloud Run instances count separately.
+- **The `Origin` check compares against `NEXT_PUBLIC_SITE_URL`**: open the app on that exact origin.
+  The local basic-auth gate (`http://localhost:8080`) serves a different origin, so browser sign-in
+  through it needs `NEXT_PUBLIC_SITE_URL=http://localhost:8080`.
+- **The cart lives in one browser** (`localStorage`, synced across its tabs), not in the account:
+  signing in on another device starts with an empty cart. Its prices are a display snapshot; the
+  order total always comes from the server.
+- **Catalog search matches title and author only** (case-insensitive `contains`), not descriptions.
+- **Origin UI's `PaginationLink` renders anchors with `role="button"`** (it wraps them in Base UI's
+  `Button`). Shelfpix keeps the copy unchanged and paginates with `Link` + `buttonVariants` instead;
+  the fix belongs upstream.
+- **Date filters use UTC days** (owner decision): `to=2026-12-31` covers up to 23:59:59.999 UTC,
+  while dates on screen are shown in São Paulo time, so an order placed late in the evening in
+  Brazil can fall on the next UTC day.
+- **A customer on the admin screen gets an "admins only" notice with HTTP 200**: the check runs
+  inside a streamed Suspense boundary, and Next.js' `forbidden()` is still experimental. The API
+  behind the screen answers `403`.
+- **Swagger UI is third-party markup.** The e2e axe scans cover the page around it but exclude the
+  reference itself, whose own markup has known findings; Shelfpix only turns Swagger UI's extra
+  `<main>` elements into plain groups and its `<h1>` title into a level-2 heading
+  (`aria-level="2"`), so the page keeps a single main landmark and a single level-1 heading.
+- **The webhook contract is Shelfpix's own**, because the gateway sends no webhooks yet. Events for
+  a gateway payment Shelfpix does not know are acknowledged as `ignored` and not recorded, so a
+  later redelivery can still apply.
+- **Error red is darker than Origin UI's**: `--destructive` uses red-700 because the design system's
+  `#EF4444` reaches only ~3.8:1 on white, below WCAG AA for error text (see `globals.css`).
 
 ### Why Next.js Instead of a Separate Express API
 
@@ -487,8 +721,9 @@ design system: shadcn/ui components in the `base-nova` style on top of **`@base-
 documented with live previews, design tokens (brand palette, semantic colors, typography, radius),
 and a machine-readable `design-spec.md`. Like shadcn/ui, it is copy-owned: Shelfpix copies only the
 components its screens need into `src/components/ui/` and the tokens into `globals.css`, so there is
-no runtime dependency on the design system repository. Reusing it keeps the UI consistent and
-accessible while spending the challenge time on the payment flow.
+no runtime dependency on the design system repository. Copied so far: alert, badge, button, card,
+empty, field, input, label, pagination, separator, skeleton, and textarea. Reusing it keeps the UI
+consistent and accessible while spending the challenge time on the payment flow.
 
 ### Why English Is the Default Language
 
@@ -500,7 +735,7 @@ content, source code, commit messages, UI/API routes, API error messages, and th
 Key reasons for this decision:
 
 - **International engineering standard.** English is the universal language of software engineering,
-  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix-web` is a public
+  open-source repositories, and technical portfolios. Because `M-oliveda/shelfpix_web` is a public
   product repository, authoring documentation and specifications in English makes the codebase
   immediately readable to any engineer or reviewer worldwide.
 - **End-to-end consistency.** Code, Git history, routes, API error codes and messages, OpenAPI
