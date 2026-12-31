@@ -140,7 +140,7 @@ documentation before use.
 | i18n              | `next-intl` (`/en/...` (default) and `/pt-BR/...` routes, `proxy.ts`)                                                                         |
 | Database & ORM    | PostgreSQL 18 (local Docker, Neon in cloud), Prisma ORM + Prisma Migrate                                                                      |
 | Authentication    | Custom sessions: passwords with **argon2id** (`@node-rs/argon2`), random token stored as SHA-256 hash in DB, `httpOnly` cookie                |
-| API documentation | `@asteasolutions/zod-to-openapi` (OpenAPI 3.1 generated from Zod schemas) + Swagger UI                                                        |
+| API documentation | `@asteasolutions/zod-to-openapi` (OpenAPI 3.1 generated from Zod schemas) + Swagger UI (`swagger-ui-dist`, same origin)                       |
 | Logging           | `winston` (JSON on stdout, `correlationId`)                                                                                                   |
 | Code quality      | ESLint 9 (flat config), Prettier 3 + Tailwind plugin, Husky 9, lint-staged, `commit-msg` hook                                                 |
 | Testing           | Vitest + React Testing Library + jsdom, MSW, route tests against real PostgreSQL, Playwright + `@axe-core/playwright`                         |
@@ -268,7 +268,7 @@ Rules:
 │   ├── components/
 │   │   ├── ui/                       # Origin UI components (button, input, card, badge, dialog, table…)
 │   │   ├── layout/                   # container, header, footer, locale switcher, skip link, status page
-│   │   └── catalog/ · cart/ · checkout/ · orders/ · payments/ · admin/
+│   │   └── catalog/ · cart/ · checkout/ · orders/ · payments/ · admin/ · api-docs/
 │   ├── config/                       # site.ts: brand name, theme colour, source URL (never translated)
 │   ├── hooks/                        # focus trap, body scroll lock
 │   ├── stores/                       # Zustand (cart)
@@ -278,7 +278,7 @@ Rules:
 │   └── test/                         # test helpers (MSW, factories, test DB)
 ├── tests/e2e/                        # Playwright
 ├── .github/workflows/                # ci.yml, build-push-deploy.yml, deploy-develop.yml, deploy-production.yml
-├── scripts/gcp-setup.sh
+├── scripts/                          # gcp-setup.sh, sign-webhook.mts (`npm run webhook:sign`)
 ├── Dockerfile · docker-compose.yaml
 ├── .claude/settings.json             # Claude Code permissions (allow / ask / deny)
 ├── components.json                   # shadcn/ui config (Origin UI, base-nova)
@@ -573,7 +573,7 @@ back. Authentication uses the `session` cookie (`httpOnly`, `Secure`, `SameSite=
 | POST   | `/payments/{id}/simulate`             | owner (sandbox) | `{ outcome: approve \| decline \| expire \| cancel }`          | 200     | 400, 401, 403, 404, 409, 502, 503 |
 | POST   | `/payments/{id}/refund`               | admin           | Refunds an approved payment                                    | 200     | 401, 403, 404, 409, 502           |
 | GET    | `/admin/transactions`                 | admin           | All transactions (`status`, `from`, `to`, `email`, pagination) | 200     | 400, 401, 403                     |
-| POST   | `/webhooks/juntos-se-faz`             | HMAC signature  | Receives payment events (idempotent)                           | 200     | 400, 401                          |
+| POST   | `/webhooks/juntos-se-faz`             | HMAC signature  | Receives payment events (idempotent)                           | 200     | 400, 401, 409, 413, 415, 503      |
 | GET    | `/openapi.json`                       | public          | OpenAPI 3.1 document                                           | 200     | —                                 |
 | GET    | `/health` · `/ready` (outside `/api`) | public          | Liveness · readiness (database check)                          | 200     | 503 (`/ready`)                    |
 
@@ -602,7 +602,19 @@ Error format and HTTP status codes:
 | 422  | Business rule violation: empty cart, inactive product, invalid quantity             |
 | 429  | Rate limit exceeded (`Retry-After`)                                                 |
 | 502  | Gateway returned an unexpected error                                                |
-| 503  | Gateway unavailable, missing token, or gateway rate-limited                         |
+| 503  | Gateway unavailable, missing token, or gateway rate-limited; webhook secret unset   |
+
+**Webhook contract** (Phase 7). The gateway sends no webhooks (§5.2), so
+`POST /webhooks/juntos-se-faz` follows Shelfpix's own contract:
+`X-Webhook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">` keyed with
+`WEBHOOK_SECRET`, `t` within 300 s, several `v1` values accepted during a rotation. Body:
+`{ eventId, type: "payment.status_changed", data: { paymentId: <gateway id>, status: <gateway status> }, occurredAt }`.
+One transaction records `eventId` in `webhook_events` and applies the change through the state
+machine (event source `WEBHOOK`). Every handled event answers `200` with `outcome`: `applied`,
+`duplicate`, or `ignored` (unknown gateway payment, not recorded so a redelivery can still apply;
+status already current; or a forbidden transition). `401` `WEBHOOK_SIGNATURE_INVALID`, `409` when
+the payment changed concurrently (retry), `503` `WEBHOOK_NOT_CONFIGURED`. `npm run webhook:sign`
+prints a signed cURL command for manual tests.
 
 ## 8. Conventions
 
@@ -751,7 +763,8 @@ repository secrets. Both services scale to zero (`min-instances 0`; max 2 on `de
 - **Security headers**: CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, HSTS,
   `Permissions-Policy` (`src/lib/security-headers.ts`).
 - **Webhooks**: HMAC-SHA256 over the raw body, constant-time comparison, timestamp tolerance window,
-  deduplication by `event_id`.
+  deduplication by `event_id`. The payload is parsed only after the signature passes;
+  `WEBHOOK_SECRET` has at least 32 characters and is required outside `local`.
 - **Logs**: structured JSON with no passwords, tokens, cookies, full Pix codes, or email addresses;
   IDs and metadata only.
 - **Container**: non-root user (`app` and `gate`); basic-auth gate on non-production (§9);
@@ -1040,13 +1053,44 @@ UUIDv7 id: the first 8 are a timestamp that orders placed together share.
 
 ### Phase 7 — OpenAPI, Swagger UI, and Webhook
 
-- [ ] `zod-to-openapi` registry in English covering all endpoints, parameters, schemas, examples,
-      status codes, cookie security scheme, and `Idempotency-Key` header; `GET /openapi.json`.
-- [ ] Swagger UI page at `/{locale}/api-docs` with "Try it out" (CSP updated); test validating the
-      generated specification.
-- [ ] `POST /webhooks/juntos-se-faz`: HMAC verification, timestamp tolerance, deduplication, tests
-      with signed payloads.
-- **Exit criterion:** every endpoint appears in Swagger UI and can be executed interactively.
+Status (2026-12-31): delivered on `feature/complete-phase-7`. Owner choices for this phase:
+**`swagger-ui-dist`** served from our own origin and wrapped in a Shelfpix component (not
+`swagger-ui-react`), **`@apidevtools/swagger-parser`** to validate the document, `WEBHOOK_SECRET`
+**required outside `local` only** (locally the webhook answers 503), a Stripe-style `t=…,v1=…`
+signature with a 300 s window and `200 ignored` for events that cannot apply, axe scans that
+**exclude only the Swagger UI subtree**, and a **`npm run webhook:sign`** helper. Added
+dependencies: `@asteasolutions/zod-to-openapi` 9.3.0 and `swagger-ui-dist` 5.36.0; dev
+`@apidevtools/swagger-parser` 13.1.1 and `openapi-types` 13.1.1 (`npm audit --omit=dev` clean).
+zod-to-openapi's `extendZodWithOpenApi` patches a different Zod copy than the app's (its CJS build),
+so components are named with Zod's own `.meta({ id })`, which it reads natively; `src/schemas`
+stayed free of OpenAPI calls. `applyTransition` moved to `services/payment-transition.ts` so the
+webhook can record its event and the status change in one transaction.
+
+- [x] `zod-to-openapi` registry in English covering all endpoints, parameters, schemas, examples,
+      status codes, cookie security scheme, and `Idempotency-Key` header; `GET /openapi.json`. Done:
+      `src/openapi/` (one file per area), 17 operations including `/health`, `/ready` and the
+      document itself; every error status lists its codes; examples are typed against the DTOs.
+- [x] Swagger UI page at `/{locale}/api-docs` with "Try it out" (CSP updated); test validating the
+      generated specification. Done: translated page with a footer link; no CSP change was needed
+      (same-origin assets, `validatorUrl: null`, no violations observed). Swagger UI's own `<main>`
+      elements become groups so the page keeps one main landmark. `document.test.ts` validates
+      against OpenAPI 3.1 and checks that the document lists exactly the exported route handlers.
+- [x] `POST /webhooks/juntos-se-faz`: HMAC verification, timestamp tolerance, deduplication, tests
+      with signed payloads. Done: contract in §7; signature checked over the raw body before
+      parsing; deduplication with `ON CONFLICT DO NOTHING` inside the status-change transaction
+      (concurrent deliveries apply once); unit, service and route tests with signed payloads.
+- **Verified 2026-12-31:** `test:cov` in Docker (1092 tests, 135 files; 99.42% statements, 97.4%
+  branches, 99.29% functions, 99.77% lines); `format:check`, `lint`, `typecheck` on the host (Node
+  26.13.1); Playwright on all six projects (241 passed, the 4 WebKit keyboard-walk tests skipped as
+  before), including `api-docs.spec.ts` in both locales with axe and a 320 px check;
+  `docker build --target app` answers `/health`, `/api/v1/openapi.json` and both `/api-docs` pages
+  with 200. In the browser, Try it out ran `GET /products`, sign-up then `GET /auth/me`, and a
+  webhook signed with `webhook:sign` (pasted under Authorize). A manual keyboard pass and a 768 px
+  review of the page are still open for the owner.
+- **Exit criterion:** every endpoint appears in Swagger UI and can be executed interactively. Met:
+  the document test ties Swagger UI to the route handlers, and Playwright executes public and
+  cookie-protected operations from it; the webhook runs from Swagger with a signature from
+  `npm run webhook:sign`.
 
 ### Phase 8 — Testing to the Coverage Gate
 
@@ -1119,7 +1163,9 @@ UUIDv7 id: the first 8 are a timestamp that orders placed together share.
 | `BASIC_AUTH_PASSWORD`         | gate only | —                                              | NGINX gate password (secret, ≤ 72 characters)                       |
 | `GATE_PORT`                   | no        | `8080`                                         | Host port of the local gate (`--profile gate`)                      |
 
-¹ Required when `PAYMENT_GATEWAY=juntos-se-faz`. ² Required starting in Phase 7.
+¹ Required when `PAYMENT_GATEWAY=juntos-se-faz`. ² Required in `develop` and `production` (at least
+32 characters); locally the app boots without it and the webhook answers
+`503 WEBHOOK_NOT_CONFIGURED`.
 
 Hosted environments get `APP_ENV` and `NEXT_PUBLIC_SITE_URL` from the deploy workflow, and
 `DATABASE_URL`, `JSF_API_TOKEN`, and `WEBHOOK_SECRET` from GitHub Environment secrets (D17); unset

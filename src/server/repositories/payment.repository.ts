@@ -103,6 +103,14 @@ export function findPaymentById(db: Db, id: string): Promise<PaymentWithEvents |
     return db.payment.findUnique({ where: { id }, select: PAYMENT_WITH_EVENTS_SELECT });
 }
 
+/** A payment by the gateway's id (`provider_payment_id`, unique), as webhooks refer to it. */
+export function findPaymentByProviderId(
+    db: Db,
+    providerPaymentId: string,
+): Promise<PaymentView | null> {
+    return db.payment.findUnique({ where: { providerPaymentId }, select: PAYMENT_SELECT });
+}
+
 /** The order's open (`PENDING`) payment, if any: an order has at most one at a time. */
 export function findPendingPaymentForOrder(db: Db, orderId: string): Promise<PaymentView | null> {
     return db.payment.findFirst({

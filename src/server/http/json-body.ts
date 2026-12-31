@@ -26,11 +26,7 @@ export async function parseJsonBody<TSchema extends z.ZodType>(
     schema: TSchema,
     maxBytes = MAX_JSON_BODY_BYTES,
 ): Promise<z.output<TSchema>> {
-    if (!isJsonContentType(request.headers.get("Content-Type"))) {
-        throw new UnsupportedMediaTypeError();
-    }
-
-    const text = await readBodyText(request, maxBytes);
+    const text = await readJsonText(request, maxBytes);
 
     let data: unknown;
     try {
@@ -42,6 +38,20 @@ export async function parseJsonBody<TSchema extends z.ZodType>(
     const result = schema.safeParse(data);
     if (!result.success) throw new ValidationError(toFieldErrors(result.error));
     return result.data;
+}
+
+/**
+ * The raw text of a JSON request body, after the `Content-Type` (415) and size (413) checks but
+ * before parsing. Webhooks need it as received: their signature covers these exact bytes.
+ */
+export async function readJsonText(
+    request: Request,
+    maxBytes = MAX_JSON_BODY_BYTES,
+): Promise<string> {
+    if (!isJsonContentType(request.headers.get("Content-Type"))) {
+        throw new UnsupportedMediaTypeError();
+    }
+    return readBodyText(request, maxBytes);
 }
 
 /** True for `application/json`, with or without parameters such as `charset`. */

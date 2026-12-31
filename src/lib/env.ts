@@ -10,6 +10,9 @@ const LOG_LEVELS = ["error", "warn", "info", "http", "verbose", "debug", "silly"
 export const PAYMENT_GATEWAYS = ["juntos-se-faz", "fake"] as const;
 export type PaymentGatewayName = (typeof PAYMENT_GATEWAYS)[number];
 
+/** Shortest accepted webhook secret: 32 characters, e.g. `openssl rand -hex 32` gives 64. */
+export const WEBHOOK_SECRET_MIN_LENGTH = 32;
+
 /** `"true"`/`"false"` from the environment; `z.coerce.boolean()` would read `"false"` as true. */
 const booleanFlag = z.enum(["true", "false"]).transform((value) => value === "true");
 
@@ -36,10 +39,20 @@ export const envSchema = z
         JSF_API_TOKEN: z.string().min(1).nullable().default(null),
         JSF_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(8000),
         PAYMENTS_SIMULATION_ENABLED: booleanFlag.default(true),
+        /**
+         * HMAC secret of the payment webhook (secret), null when unset. Required in hosted
+         * environments; locally the app still boots and the webhook answers 503
+         * `WEBHOOK_NOT_CONFIGURED`. 32+ characters so it cannot be guessed.
+         */
+        WEBHOOK_SECRET: z.string().min(WEBHOOK_SECRET_MIN_LENGTH).nullable().default(null),
     })
     .refine((env) => !(env.APP_ENV === "production" && env.PAYMENT_GATEWAY === "fake"), {
         path: ["PAYMENT_GATEWAY"],
         message: "The fake gateway is not allowed in production.",
+    })
+    .refine((env) => env.APP_ENV === "local" || env.WEBHOOK_SECRET !== null, {
+        path: ["WEBHOOK_SECRET"],
+        message: "WEBHOOK_SECRET is required outside local.",
     });
 
 export type Env = z.infer<typeof envSchema>;

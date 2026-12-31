@@ -8,7 +8,7 @@ import {
     ValidationError,
 } from "@/lib/errors";
 
-import { FORM_ERRORS_KEY, isJsonContentType, parseJsonBody } from "./json-body";
+import { FORM_ERRORS_KEY, isJsonContentType, parseJsonBody, readJsonText } from "./json-body";
 
 const schema = z.object({ name: z.string().trim().min(1, "Enter a name.") });
 
@@ -126,5 +126,21 @@ describe("parseJsonBody", () => {
 
         expect(error).toBeInstanceOf(ValidationError);
         expect((error as ValidationError).fieldErrors[FORM_ERRORS_KEY]).toHaveLength(1);
+    });
+});
+
+describe("readJsonText", () => {
+    it("returns the body exactly as sent, without parsing it", async () => {
+        const raw = '{ "b": 1,  "a": "é" }\n';
+        expect(await readJsonText(post(raw))).toBe(raw);
+    });
+
+    it("applies the same content type and size checks", async () => {
+        await expect(readJsonText(post("{}", { "Content-Type": "text/plain" }))).rejects.toThrow(
+            UnsupportedMediaTypeError,
+        );
+        await expect(readJsonText(streamedPost(["x".repeat(20)]), 10)).rejects.toThrow(
+            PayloadTooLargeError,
+        );
     });
 });

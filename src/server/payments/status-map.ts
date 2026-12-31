@@ -3,11 +3,12 @@ import "server-only";
 import type { OrderStatus, PaymentStatus } from "@/generated/prisma/client";
 import { GatewayError } from "@/lib/errors";
 import type { SimulationOutcome } from "@/schemas/payment";
+import { type GatewayPaymentStatus, isGatewayPaymentStatus } from "@/schemas/webhook";
 
 import type { GatewayAction } from "./gateway";
 
 /** Gateway `status` values → local payment status (MASTERPLAN §5.3). */
-const PAYMENT_STATUS_BY_GATEWAY_STATUS: Readonly<Record<string, PaymentStatus>> = {
+const PAYMENT_STATUS_BY_GATEWAY_STATUS: Readonly<Record<GatewayPaymentStatus, PaymentStatus>> = {
     pending: "PENDING",
     approved: "APPROVED",
     confirmed: "APPROVED",
@@ -47,10 +48,11 @@ const SIMULATIONS: Readonly<
  * @throws {GatewayError} for a status the gateway documentation does not list.
  */
 export function toPaymentStatus(gatewayStatus: string): PaymentStatus {
-    const status = PAYMENT_STATUS_BY_GATEWAY_STATUS[gatewayStatus.toLowerCase()];
-    if (!status)
+    const key = gatewayStatus.toLowerCase();
+    if (!isGatewayPaymentStatus(key)) {
         throw new GatewayError({ message: "The payment gateway returned an unknown status." });
-    return status;
+    }
+    return PAYMENT_STATUS_BY_GATEWAY_STATUS[key];
 }
 
 /** The order status a payment in `status` puts its order in. */

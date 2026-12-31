@@ -7,6 +7,8 @@ const valid = {
     DATABASE_URL: "postgresql://user:pass@localhost:5432/shelfpix?schema=public",
 };
 
+const WEBHOOK_SECRET = "w".repeat(32);
+
 describe("parseEnv", () => {
     it("applies defaults for optional values", () => {
         expect(parseEnv(valid)).toEqual({
@@ -23,6 +25,7 @@ describe("parseEnv", () => {
             JSF_API_TOKEN: null,
             JSF_TIMEOUT_MS: 8000,
             PAYMENTS_SIMULATION_ENABLED: true,
+            WEBHOOK_SECRET: null,
         });
     });
 
@@ -117,11 +120,35 @@ describe("parseEnv payment settings", () => {
 
     it("refuses the fake gateway in production only", () => {
         expect(() =>
-            parseEnv({ ...valid, APP_ENV: "production", PAYMENT_GATEWAY: "fake" }),
+            parseEnv({
+                ...valid,
+                APP_ENV: "production",
+                PAYMENT_GATEWAY: "fake",
+                WEBHOOK_SECRET,
+            }),
         ).toThrow(/: PAYMENT_GATEWAY$/);
         expect(() =>
-            parseEnv({ ...valid, APP_ENV: "develop", PAYMENT_GATEWAY: "fake" }),
+            parseEnv({ ...valid, APP_ENV: "develop", PAYMENT_GATEWAY: "fake", WEBHOOK_SECRET }),
         ).not.toThrow();
+    });
+});
+
+describe("parseEnv webhook secret", () => {
+    it("is optional locally", () => {
+        expect(parseEnv(valid).WEBHOOK_SECRET).toBeNull();
+    });
+
+    it.each(["develop", "production"])("is required in %s", (appEnv) => {
+        expect(() => parseEnv({ ...valid, APP_ENV: appEnv })).toThrow(/: WEBHOOK_SECRET$/);
+        expect(parseEnv({ ...valid, APP_ENV: appEnv, WEBHOOK_SECRET }).WEBHOOK_SECRET).toBe(
+            WEBHOOK_SECRET,
+        );
+    });
+
+    it("rejects a secret shorter than 32 characters without echoing it", () => {
+        expect(() => parseEnv({ ...valid, WEBHOOK_SECRET: "too-short-secret" })).toThrow(
+            /^Invalid or missing environment variables: WEBHOOK_SECRET$/,
+        );
     });
 });
 
@@ -130,6 +157,8 @@ describe("getEnv", () => {
         vi.stubEnv("APP_ENV", "develop");
         vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
         vi.stubEnv("DATABASE_URL", "postgresql://user:pass@localhost:5432/shelfpix");
+        // Required outside local; stubbed so the result never depends on the machine's .env.
+        vi.stubEnv("WEBHOOK_SECRET", WEBHOOK_SECRET);
 
         const first = getEnv();
         vi.stubEnv("APP_ENV", "production");

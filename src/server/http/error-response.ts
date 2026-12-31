@@ -17,16 +17,9 @@ import {
     ValidationError,
 } from "@/lib/errors";
 import type { Logger } from "@/lib/logger";
+import type { ApiErrorBody } from "@/schemas/error";
 
-/** Error body of every `/api/v1` failure (MASTERPLAN §7). */
-export type ApiErrorBody = {
-    error: {
-        code: string;
-        message: string;
-        details?: Record<string, unknown>;
-        correlationId: string;
-    };
-};
+export type { ApiErrorBody } from "@/schemas/error";
 
 type ErrorClass = abstract new (...args: never[]) => DomainError;
 

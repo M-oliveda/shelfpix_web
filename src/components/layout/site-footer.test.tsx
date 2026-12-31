@@ -7,11 +7,15 @@ import { SandboxBanner } from "./sandbox-banner";
 import { SiteFooter } from "./site-footer";
 
 describe("SiteFooter", () => {
-    it("renders the content info landmark with the source link and license", () => {
+    it("renders the content info landmark with the API docs and source links and license", () => {
         const t = translator("footer");
         renderWithIntl(<SiteFooter />);
 
         expect(screen.getByRole("contentinfo")).toHaveTextContent(t("tagline"));
+        expect(screen.getByRole("link", { name: t("apiDocs") })).toHaveAttribute(
+            "href",
+            "/en/api-docs",
+        );
         expect(screen.getByRole("link", { name: t("source") })).toHaveAttribute("href", SOURCE_URL);
         expect(screen.getByText(t("license"))).toBeInTheDocument();
     });
