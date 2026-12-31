@@ -265,6 +265,17 @@
     "firstPage": "Go to the first page",
     "pagination": "Order pages"
   },
+  "apiDocs": {
+    "metaTitle": "API documentation",
+    "title": "API documentation",
+    "description": "The Shelfpix REST API, described with OpenAPI 3.1. Every endpoint can be called from this page with Try it out.",
+    "signInHint": "To call protected endpoints, run POST /api/v1/auth/login (or /auth/register) first: the session cookie it sets is sent with every later request.",
+    "sandboxNote": "Payments run against the Juntos Se Faz sandbox: no real money moves.",
+    "rawSpec": "Download the OpenAPI document (JSON)",
+    "viewerLabel": "Interactive API reference",
+    "loading": "Loading the API reference…",
+    "error": "The API reference could not be loaded. Reload the page to try again."
+  },
   "admin": {
     "transactions": {
       "metaTitle": "Transactions",
