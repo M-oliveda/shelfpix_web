@@ -8,6 +8,7 @@ import { CatalogPagination, catalogHref } from "./catalog-pagination";
 import { CatalogSearch } from "./catalog-search";
 
 const t = translator("catalog");
+const pager = translator("pagination");
 
 describe("BookGrid", () => {
     it("lists books as cards linking to their page, with BRL prices", () => {
@@ -65,12 +66,12 @@ describe("CatalogPagination", () => {
         renderWithIntl(<CatalogPagination page={2} totalPages={3} query="pix" />);
 
         const nav = screen.getByRole("navigation", { name: t("pagination") });
-        expect(nav).toHaveTextContent(t("pageOf", { page: 2, totalPages: 3 }));
-        expect(screen.getByRole("link", { name: t("previousLabel") })).toHaveAttribute(
+        expect(nav).toHaveTextContent(pager("pageOf", { page: 2, totalPages: 3 }));
+        expect(screen.getByRole("link", { name: pager("previousLabel") })).toHaveAttribute(
             "href",
             "/en?q=pix",
         );
-        expect(screen.getByRole("link", { name: t("nextLabel") })).toHaveAttribute(
+        expect(screen.getByRole("link", { name: pager("nextLabel") })).toHaveAttribute(
             "href",
             "/en?q=pix&page=3",
         );
@@ -78,11 +79,13 @@ describe("CatalogPagination", () => {
 
     it("has no previous link on the first page and no next link on the last", () => {
         const { unmount } = renderWithIntl(<CatalogPagination page={1} totalPages={2} />);
-        expect(screen.queryByRole("link", { name: t("previousLabel") })).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("link", { name: pager("previousLabel") }),
+        ).not.toBeInTheDocument();
         unmount();
 
         renderWithIntl(<CatalogPagination page={2} totalPages={2} />);
-        expect(screen.queryByRole("link", { name: t("nextLabel") })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: pager("nextLabel") })).not.toBeInTheDocument();
     });
 });
 

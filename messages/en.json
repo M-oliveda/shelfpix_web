@@ -23,6 +23,13 @@
     "en": "English",
     "pt-BR": "Português (Brasil)"
   },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next",
+    "previousLabel": "Previous page",
+    "nextLabel": "Next page",
+    "pageOf": "Page {page} of {totalPages}"
+  },
   "statusPages": {
     "notFound": {
       "eyebrow": "Error 404",
@@ -97,11 +104,6 @@
     "emptyPageDescription": "There are fewer pages than that. Go back to the first page.",
     "firstPage": "Go to the first page",
     "pagination": "Catalog pages",
-    "previous": "Previous",
-    "next": "Next",
-    "previousLabel": "Previous page",
-    "nextLabel": "Next page",
-    "pageOf": "Page {page} of {totalPages}",
     "byAuthor": "by {author}",
     "pages": "{count} pages",
     "viewDetails": "View details of {title}"
