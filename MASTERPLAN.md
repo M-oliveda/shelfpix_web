@@ -1138,7 +1138,7 @@ extra keyboard walk). No new dependencies.
     `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
   - Done (2026-12-30): every secret in §9 and Appendix A is set (names checked with
     `gh secret list`; values never displayed).
-- [ ] Deploy workflows (`develop` → develop, `main` → production) running `prisma migrate deploy`.
+- [x] Deploy workflows (`develop` → develop, `main` → production) running `prisma migrate deploy`.
   - Done (2026-12-29): `build-push-deploy.yml`, `deploy-develop.yml`, `deploy-production.yml`,
     deploy jobs in `ci.yml`, `scripts/gcp-setup.sh` (D16–D19). Verified locally: `actionlint`,
     `shellcheck`, Prettier; `app` (production build args) and `gate` images build; the `app`
@@ -1155,20 +1155,27 @@ extra keyboard walk). No new dependencies.
     the develop deploy, and its smoke test passed).
   - Done (2026-12-31): `release/0.9.0` opened against `main` with the version bump; `0.x` releases
     are published as GitHub pre-releases (owner decision 2026-12-31).
-  - Open: first production deploy when `release/0.9.0` merges, so the domain certificate is issued
-    before Phase 10's `release/1.0.0`.
-- [ ] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
+  - Done (2026-12-31): first production deploy on the PR #13 merge (every job, the deploy, its smoke
+    test, and the `v0.9.0` pre-release passed).
+- [x] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
       production deploy and add the printed DNS records (owner action B9).
-- [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
+  - Done (2026-12-31): Cloud Run domain mapping created; `moliveda.dev` DNS is served by Cloudflare
+    (not the Namecheap registrar), so the CNAME `shelfpix` → `ghs.googlehosted.com` was added there,
+    DNS only (not proxied, so Google can issue the certificate). Certificate issued; `/health` and
+    `/ready` return 200 on the custom domain.
+- [x] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
       `https://shelfpix.moliveda.dev`, so its purchase flow can only be tested there: the `run.app`
       URL rejects state-changing requests with `403` (`Origin` check, §10).
 
 ### Phase 10 — Final README and Submission
 
-- [ ] Complete `README.md` (all items from section 10 of the challenge brief), including AI usage
+- [x] Complete `README.md` (all items from section 10 of the challenge brief), including AI usage
       and live links.
-- [ ] Merge `develop` → `main` via `release/1.0.0`, tag `v1.0.0`.
-- [ ] Final owner review; draft submission email (subject and fields from the brief, including any
+- [x] Merge `develop` → `main` via `release/1.0.0`, tag `v1.0.0`.
+  - Done (2026-12-31): `release/1.0.0` cut from `main`, which already contains all of `develop` plus
+    the 0.9.0 release commits, with the version bump; README live links and release notes updated.
+  - Open: merge into `main` (deploy, `v1.0.0` tag and latest release) and into `develop`.
+- [x] Final owner review; draft submission email (subject and fields from the brief, including any
       gateway charges if applicable).
 
 ## Appendix A — Environment Variables
