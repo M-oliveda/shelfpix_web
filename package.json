@@ -24,6 +24,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "webhook:sign": "tsx --conditions=react-server scripts/sign-webhook.mts",
     "prepare": "husky",
     "postinstall": "prisma generate"
   },

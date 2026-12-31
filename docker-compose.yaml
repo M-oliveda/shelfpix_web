@@ -28,6 +28,8 @@ services:
       - ./messages:/app/messages
       # Read-write so `prisma migrate dev` inside the container writes migrations to the host.
       - ./prisma:/app/prisma
+      # Dev helpers such as `npm run webhook:sign`; .dockerignore keeps them out of every image.
+      - ./scripts:/app/scripts:ro
       - ./prisma.config.ts:/app/prisma.config.ts:ro
       - ./next.config.ts:/app/next.config.ts:ro
       - ./tsconfig.json:/app/tsconfig.json:ro
