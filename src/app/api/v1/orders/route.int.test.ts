@@ -178,6 +178,25 @@ describe("GET /api/v1/orders", () => {
         expect(body.items).toHaveLength(1);
     });
 
+    it("includes orders placed late on the `to` calendar day", async () => {
+        const { session, userId } = await signedIn();
+        const book = await createProduct();
+        const late = await createOrder(userId, [book]);
+        const nextDay = await createOrder(userId, [book]);
+        await getDb().order.update({
+            where: { id: late.id },
+            data: { createdAt: new Date("2026-12-30T23:30:00.000Z") },
+        });
+        await getDb().order.update({
+            where: { id: nextDay.id },
+            data: { createdAt: new Date("2026-12-31T00:00:00.000Z") },
+        });
+
+        const body = await (await list("?from=2026-12-30&to=2026-12-30", session)).json();
+
+        expect(body.items.map((order: { id: string }) => order.id)).toEqual([late.id]);
+    });
+
     it("returns 400 for an invalid filter", async () => {
         const { session } = await signedIn();
 
