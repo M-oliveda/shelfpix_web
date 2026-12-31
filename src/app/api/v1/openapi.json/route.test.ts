@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { GET } from "./route";
 
+// The route's request logger reads the environment; keep the test independent of the machine's.
+vi.mock("@/lib/env", () => ({ getEnv: () => ({ APP_ENV: "local", LOG_LEVEL: "info" }) }));
+
 describe("GET /api/v1/openapi.json", () => {
     it("serves the OpenAPI 3.1 document with a correlation id", async () => {
         const response = await GET(

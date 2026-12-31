@@ -157,6 +157,8 @@ describe("getEnv", () => {
         vi.stubEnv("APP_ENV", "develop");
         vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
         vi.stubEnv("DATABASE_URL", "postgresql://user:pass@localhost:5432/shelfpix");
+        // Required outside local; stubbed so the result never depends on the machine's .env.
+        vi.stubEnv("WEBHOOK_SECRET", WEBHOOK_SECRET);
 
         const first = getEnv();
         vi.stubEnv("APP_ENV", "production");
