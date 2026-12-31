@@ -2,6 +2,9 @@ import { screen } from "@testing-library/react";
 
 import { renderWithIntl, translator } from "@/test/intl";
 
+import AdminTransactionsPage, {
+    generateMetadata as adminTransactionsMetadata,
+} from "./admin/transactions/page";
 import BookPage, { generateMetadata as bookMetadata } from "./books/[slug]/page";
 import CartPage, { generateMetadata as cartMetadata } from "./cart/page";
 import CheckoutPage, { generateMetadata as checkoutMetadata } from "./checkout/page";
@@ -28,6 +31,7 @@ vi.mock("@/components/orders/order-detail", () => ({ OrderDetail: () => <p>order
 vi.mock("@/components/orders/order-history", () => ({
     OrderHistory: () => <p>order history</p>,
 }));
+vi.mock("@/components/admin/admin-gate", () => ({ AdminGate: () => <p>admin gate</p> }));
 
 const locale = Promise.resolve({ locale: "en" });
 const searchParams = Promise.resolve({});
@@ -97,5 +101,18 @@ describe("cart, checkout and order pages", () => {
     it("keeps order pages out of search indexes", async () => {
         expect((await orderMetadata()).robots).toEqual({ index: false, follow: false });
         expect((await orderHistoryMetadata()).robots).toEqual({ index: false, follow: false });
+    });
+});
+
+describe("admin transactions page", () => {
+    it("renders one h1 around the admin gate, with a private title", async () => {
+        const t = translator("admin.transactions");
+        renderWithIntl(<AdminTransactionsPage />);
+
+        expectPageShell("admin gate");
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(t("title"));
+        const metadata = await adminTransactionsMetadata();
+        expect(metadata.title).toBe(t("metaTitle"));
+        expect(metadata.robots).toEqual({ index: false, follow: false });
     });
 });
