@@ -10,6 +10,7 @@ import { getLogger } from "@/lib/logger";
 import { getCurrentUser } from "@/server/auth/guards";
 import type { PublicUser } from "@/server/repositories/user.repository";
 
+import { NAV_LINK_CLASS } from "./nav-link-class";
 import { SignOutButton } from "./sign-out-button";
 
 const FOCUS_OUTLINE =
@@ -52,7 +53,15 @@ export async function UserMenu(): Promise<ReactNode> {
     }
 
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-x-3">
+            <Link href="/orders" className={NAV_LINK_CLASS}>
+                {t("myOrders")}
+            </Link>
+            {user.role === "ADMIN" && (
+                <Link href="/admin/transactions" className={NAV_LINK_CLASS}>
+                    {t("adminTransactions")}
+                </Link>
+            )}
             <p className="hidden text-sm text-muted-foreground sm:block">
                 {t("signedInAs")} <span className="font-medium text-foreground">{user.name}</span>
             </p>

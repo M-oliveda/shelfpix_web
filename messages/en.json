@@ -76,7 +76,9 @@
       "signedInAs": "Signed in as",
       "signOut": "Sign out",
       "signingOut": "Signing out…",
-      "signOutFailed": "Could not sign out. Try again."
+      "signOutFailed": "Could not sign out. Try again.",
+      "myOrders": "My orders",
+      "adminTransactions": "Transactions"
     }
   },
   "sandboxBanner": {

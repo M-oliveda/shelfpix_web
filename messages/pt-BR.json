@@ -76,7 +76,9 @@
       "signedInAs": "Conectado como",
       "signOut": "Sair",
       "signingOut": "Saindo…",
-      "signOutFailed": "Não foi possível sair. Tente de novo."
+      "signOutFailed": "Não foi possível sair. Tente de novo.",
+      "myOrders": "Meus pedidos",
+      "adminTransactions": "Transações"
     }
   },
   "sandboxBanner": {

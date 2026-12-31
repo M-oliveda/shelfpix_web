@@ -32,14 +32,36 @@ describe("UserMenu", () => {
         expect(screen.queryByRole("button", { name: copy("signOut") })).not.toBeInTheDocument();
     });
 
-    it("shows the signed-in user and a sign-out button", async () => {
-        mocks.getCurrentUser.mockResolvedValue({ id: "u1", name: "Grace Hopper" });
+    it("shows the signed-in user, their orders and a sign-out button", async () => {
+        mocks.getCurrentUser.mockResolvedValue({
+            id: "u1",
+            name: "Grace Hopper",
+            role: "CUSTOMER",
+        });
 
         renderWithIntl(await UserMenu());
 
         expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: copy("myOrders") })).toHaveAttribute(
+            "href",
+            "/en/orders",
+        );
+        expect(
+            screen.queryByRole("link", { name: copy("adminTransactions") }),
+        ).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: copy("signOut") })).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: copy("signIn") })).not.toBeInTheDocument();
+    });
+
+    it("links admins to the transactions screen", async () => {
+        mocks.getCurrentUser.mockResolvedValue({ id: "a1", name: "Ada", role: "ADMIN" });
+
+        renderWithIntl(await UserMenu());
+
+        expect(screen.getByRole("link", { name: copy("adminTransactions") })).toHaveAttribute(
+            "href",
+            "/en/admin/transactions",
+        );
     });
 
     it("falls back to the signed-out menu when the session lookup fails", async () => {
