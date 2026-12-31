@@ -12,6 +12,7 @@ import {
     createPaymentEvent,
     findPaymentById,
     findPaymentByIdempotencyKey,
+    findPaymentByProviderId,
     findPendingPaymentForOrder,
     listTransactions,
     transitionPaymentStatus,
@@ -159,6 +160,20 @@ describe("transitionPaymentStatus", () => {
         });
 
         expect(failed).toMatchObject({ status: "FAILED", failureReason: "GATEWAY_TIMEOUT" });
+    });
+});
+
+describe("findPaymentByProviderId", () => {
+    it("finds a payment by the gateway's id, or null", async () => {
+        const { order } = await pendingOrder();
+        const payment = await insertPayment(order, { providerPaymentId: "payments_abc" });
+
+        expect(await findPaymentByProviderId(getDb(), "payments_abc")).toMatchObject({
+            id: payment.id,
+            orderId: order.id,
+            status: "PENDING",
+        });
+        expect(await findPaymentByProviderId(getDb(), "payments_missing")).toBeNull();
     });
 });
 

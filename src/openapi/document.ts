@@ -6,6 +6,7 @@ import {
     CORRELATION_ID_HEADER_COMPONENT,
     RETRY_AFTER_HEADER_COMPONENT,
     SESSION_COOKIE_SCHEME,
+    WEBHOOK_SIGNATURE_SCHEME,
 } from "./components";
 import { registerAdminPaths } from "./paths/admin";
 import { registerAuthPaths } from "./paths/auth";
@@ -13,6 +14,7 @@ import { registerCatalogPaths } from "./paths/catalog";
 import { registerOrderPaths } from "./paths/orders";
 import { registerPaymentPaths } from "./paths/payments";
 import { registerSystemPaths } from "./paths/system";
+import { registerWebhookPaths } from "./paths/webhooks";
 
 /** The generated document's type, as the generator returns it. */
 export type OpenApiDocument = ReturnType<OpenApiGeneratorV31["generateDocument"]>;
@@ -34,6 +36,13 @@ export function buildRegistry(): OpenAPIRegistry {
         description:
             "Session cookie set by `POST /auth/login` and `POST /auth/register` (HttpOnly: scripts cannot read it).",
     });
+    registry.registerComponent("securitySchemes", WEBHOOK_SIGNATURE_SCHEME, {
+        type: "apiKey",
+        in: "header",
+        name: "X-Webhook-Signature",
+        description:
+            '`t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>" keyed with WEBHOOK_SECRET>`.',
+    });
     registry.registerComponent("headers", CORRELATION_ID_HEADER_COMPONENT, {
         description: "Request correlation id: the one sent by the client, or a generated UUID.",
         schema: { type: "string" },
@@ -48,6 +57,7 @@ export function buildRegistry(): OpenAPIRegistry {
     registerOrderPaths(registry);
     registerPaymentPaths(registry);
     registerAdminPaths(registry);
+    registerWebhookPaths(registry);
     registerSystemPaths(registry);
 
     return registry;
@@ -71,6 +81,7 @@ export function generateOpenApiDocument(): OpenApiDocument {
             { name: "Orders", description: "Orders of the signed-in customer." },
             { name: "Payments", description: "Pix payments (sandbox) and their status." },
             { name: "Admin", description: "Back-office operations, admins only." },
+            { name: "Webhooks", description: "Signed events from the payment gateway." },
             { name: "System", description: "Probes and this document." },
         ],
     });

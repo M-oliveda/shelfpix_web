@@ -73,6 +73,7 @@ export const SCHEMAS = {
 
 /** Security scheme names used in `security` requirements. */
 export const SESSION_COOKIE_SCHEME = "sessionCookie";
+export const WEBHOOK_SIGNATURE_SCHEME = "webhookSignature";
 
 /** `security` requirement of every route that needs a signed-in user. */
 export const SESSION_SECURITY = [{ [SESSION_COOKIE_SCHEME]: [] }];

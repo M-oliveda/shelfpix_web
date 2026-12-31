@@ -7,13 +7,15 @@ import type { RouteConfig } from "@asteasolutions/zod-to-openapi";
 import type { OpenAPIV3_1 } from "openapi-types";
 import { ZodType } from "zod";
 
-import { SESSION_COOKIE_SCHEME } from "./components";
+import { SESSION_COOKIE_SCHEME, WEBHOOK_SIGNATURE_SCHEME } from "./components";
 import { buildRegistry, generateOpenApiDocument, getOpenApiDocument } from "./document";
 
 const APP_DIR = join(process.cwd(), "src", "app");
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
-/** Routes anyone may call: everything else must declare the session cookie. */
+const WEBHOOK_OPERATION = "post /api/v1/webhooks/juntos-se-faz";
+/** Routes without a session: everything else must declare the session cookie. */
 const PUBLIC_OPERATIONS = new Set([
+    WEBHOOK_OPERATION,
     "post /api/v1/auth/register",
     "post /api/v1/auth/login",
     "get /api/v1/products",
@@ -134,10 +136,24 @@ describe("OpenAPI document", () => {
         );
     });
 
-    it("declares the cookie security scheme", () => {
+    it("declares the cookie and webhook signature security schemes", () => {
         const document = generateOpenApiDocument() as OpenAPIV3_1.Document;
         expect(document.components?.securitySchemes?.[SESSION_COOKIE_SCHEME]).toEqual(
             expect.objectContaining({ type: "apiKey", in: "cookie", name: "session" }),
+        );
+        expect(document.components?.securitySchemes?.[WEBHOOK_SIGNATURE_SCHEME]).toEqual(
+            expect.objectContaining({ type: "apiKey", in: "header", name: "X-Webhook-Signature" }),
+        );
+    });
+
+    it("requires a signature, not a session, on the webhook", () => {
+        const [, operation] = documentedOperations().find(([key]) => key === WEBHOOK_OPERATION) ?? [
+            "",
+            {},
+        ];
+        expect(operation.security).toEqual([{ [WEBHOOK_SIGNATURE_SCHEME]: [] }]);
+        expect(Object.keys(operation.responses ?? {})).toEqual(
+            expect.arrayContaining(["200", "400", "401"]),
         );
     });
 
