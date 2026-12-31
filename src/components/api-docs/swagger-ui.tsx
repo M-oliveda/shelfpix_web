@@ -17,6 +17,13 @@ export type SwaggerUiProps = {
 type ViewerState =
     { status: "loading" } | { status: "ready" } | { status: "error"; correlationId: string | null };
 
+/** Gives every `<main>` inside `root` the `group` role, so the page keeps one main landmark. */
+export function demoteMainLandmarks(root: HTMLElement): void {
+    for (const element of root.querySelectorAll("main:not([role])")) {
+        element.setAttribute("role", "group");
+    }
+}
+
 /**
  * Swagger UI for the API, served from our own origin (`swagger-ui-dist`, loaded only on this
  * page). The document is fetched here first so a failure shows our own error state; "Try it out"
@@ -26,6 +33,17 @@ export function SwaggerUi({ specUrl }: SwaggerUiProps): ReactNode {
     const t = useTranslations("apiDocs");
     const containerRef = useRef<HTMLDivElement>(null);
     const [state, setState] = useState<ViewerState>({ status: "loading" });
+
+    // Swagger UI renders its own `<main>` elements; inside our page's `main#main` they would be
+    // extra main landmarks (axe `landmark-no-duplicate-main`), so they become plain groups.
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+        demoteMainLandmarks(container);
+        const observer = new MutationObserver(() => demoteMainLandmarks(container));
+        observer.observe(container, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, []);
 
     useEffect(() => {
         let isCancelled = false;

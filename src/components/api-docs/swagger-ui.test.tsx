@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { renderWithIntl, translator } from "@/test/intl";
 import { server, setupMswServer } from "@/test/msw";
 
-import { SwaggerUi } from "./swagger-ui";
+import { demoteMainLandmarks, SwaggerUi } from "./swagger-ui";
 
 const mocks = vi.hoisted(() => ({ SwaggerUIBundle: vi.fn() }));
 vi.mock("swagger-ui-dist/swagger-ui-es-bundle.js", () => ({ default: mocks.SwaggerUIBundle }));
@@ -62,11 +62,37 @@ describe("SwaggerUi", () => {
         expect(alert).not.toHaveTextContent(translator("common")("reference"));
     });
 
+    it("keeps one main landmark when Swagger UI renders its own", async () => {
+        mocks.SwaggerUIBundle.mockImplementation(({ domNode }: { domNode: HTMLElement }) => {
+            domNode.innerHTML = '<main id="operations">operations</main>';
+        });
+        server.use(http.get(SPEC_URL, () => HttpResponse.json(SPEC)));
+        renderWithIntl(<SwaggerUi specUrl={SPEC_URL} />);
+
+        await screen.findByText("operations");
+        await waitFor(() =>
+            expect(document.getElementById("operations")).toHaveAttribute("role", "group"),
+        );
+        expect(screen.queryByRole("main")).not.toBeInTheDocument();
+    });
+
     it("does not render after unmounting mid-load", async () => {
         server.use(http.get(SPEC_URL, () => HttpResponse.json(SPEC)));
         const { unmount } = renderWithIntl(<SwaggerUi specUrl={SPEC_URL} />);
         unmount();
 
         await waitFor(() => expect(mocks.SwaggerUIBundle).not.toHaveBeenCalled());
+    });
+});
+
+describe("demoteMainLandmarks", () => {
+    it("turns main elements into groups and leaves explicit roles alone", () => {
+        const root = document.createElement("div");
+        root.innerHTML = '<main id="a"></main><main id="b" role="region"></main>';
+
+        demoteMainLandmarks(root);
+
+        expect(root.querySelector("#a")).toHaveAttribute("role", "group");
+        expect(root.querySelector("#b")).toHaveAttribute("role", "region");
     });
 });
