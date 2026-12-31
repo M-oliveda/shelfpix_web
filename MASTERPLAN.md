@@ -696,7 +696,9 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
       pushes them to Docker Hub (D16) as `moliveda/shelfpix-web:<env>-<sha>` (+ moving `<env>`) and
       `moliveda/shelfpix-web-gate:<sha>` (+ `latest`);
    3. runs `prisma migrate deploy` against the environment's Neon database (`DIRECT_DATABASE_URL`,
-      falling back to `DATABASE_URL`), active since Phase 2 added `prisma/schema.prisma`;
+      falling back to `DATABASE_URL`), active since Phase 2 added `prisma/schema.prisma`, then the
+      idempotent `npm run db:seed` (catalog upserted by slug; the admin only when `ADMIN_EMAIL` and
+      `ADMIN_PASSWORD` are set in the environment);
    4. `gcloud run deploy` by **image digest** with the runtime service account
       `shelfpix-web-runtime` (no project roles); env vars and secrets (D17) go through a temporary
       `--env-vars-file`, never the command line; `develop` adds the `gate` sidecar;
@@ -1141,10 +1143,21 @@ extra keyboard walk). No new dependencies.
     `shellcheck`, Prettier; `app` (production build args) and `gate` images build; the `app`
     container answers `/health`, `/ready`, and `/` with 200; the script's binding check matches an
     existing principal (read-only `gcloud`).
-  - Open: first green run on GitHub, which needs owner actions B5, B7, and B8.
+  - Done (2026-12-31): first green develop deploy after the Phase 6 merge (`/health` and `/ready`
+    200, `/` 401 behind the gate).
+  - Done (2026-12-31): fixed the develop image build, broken since Phase 7 made `WEBHOOK_SECRET`
+    required outside `local`: `next build` validates the environment, so the Dockerfile's `builder`
+    stage now sets a build-only placeholder (it never reaches the `app` image). The CI Docker job
+    now builds the image as `production`, so this class of failure is caught on the pull request.
+    Hosted databases are seeded by the deploy (§9, step 3); the owner chose pipeline seeding.
+  - Open: green develop deploy with these fixes; first production deploy via an early
+    `release/0.9.0` (owner decision 2026-12-31), so the domain certificate is issued before Phase
+    10's `release/1.0.0`.
 - [ ] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
       production deploy and add the printed DNS records (owner action B9).
-- [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow).
+- [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
+      `https://shelfpix.moliveda.dev`, so its purchase flow can only be tested there: the `run.app`
+      URL rejects state-changing requests with `403` (`Origin` check, §10).
 
 ### Phase 10 — Final README and Submission
 
@@ -1190,7 +1203,9 @@ extra keyboard walk). No new dependencies.
 Hosted environments get `APP_ENV` and `NEXT_PUBLIC_SITE_URL` from the deploy workflow, and
 `DATABASE_URL`, `JSF_API_TOKEN`, and `WEBHOOK_SECRET` from GitHub Environment secrets (D17); unset
 secrets are not passed. The basic-auth gate on `develop` reads `BASIC_AUTH_USERNAME` and
-`BASIC_AUTH_PASSWORD` from the same environment. Deployment-only settings (§9):
+`BASIC_AUTH_PASSWORD` from the same environment. The deploy's seed step also reads the optional
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` Environment secrets; without them it seeds only the catalog.
+Deployment-only settings (§9):
 
 | Name                             | Where                       | Description                                                     |
 | -------------------------------- | --------------------------- | --------------------------------------------------------------- |

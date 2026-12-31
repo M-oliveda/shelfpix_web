@@ -171,8 +171,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Built as a hosted environment, like build-push-deploy.yml does: `next build` validates the
+      # environment, and hosted environments require more than `local` (e.g. WEBHOOK_SECRET).
       - name: Build app image
-        run: docker build --target app --tag shelfpix-web:ci .
+        run: |
+          docker build --target app --tag shelfpix-web:ci \
+            --build-arg APP_ENV=production \
+            --build-arg NEXT_PUBLIC_SITE_URL=https://shelfpix.moliveda.dev .
 
       - name: Build gate image
         run: docker build --target gate --tag shelfpix-web-gate:ci .

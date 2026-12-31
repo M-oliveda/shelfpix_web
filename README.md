@@ -604,10 +604,14 @@ a quiet period takes a few seconds (cold start).
 - After `CI passed` on a **push** to `develop` or `main`, the reusable `build-push-deploy.yml`
   authenticates to Google Cloud with Workload Identity Federation (no stored keys), builds the image
   for that environment, pushes it to Docker Hub, runs `prisma migrate deploy` against the
-  environment's Neon database, deploys to Cloud Run by image digest, and smoke-tests the result.
+  environment's Neon database, seeds the sample catalog (idempotent, see **Seed** above), deploys to
+  Cloud Run by image digest, and smoke-tests the result.
 - On `main`, `deploy-production.yml` also requires a new `package.json` version and, once the smoke
   test passes, creates the `v<version>` tag and its GitHub Release. Merging `release/1.0.0` into
   `main` therefore publishes `v1.0.0`.
+- Production is built for `https://shelfpix.moliveda.dev`, so state-changing requests (sign-in,
+  checkout, payments) are accepted only there: the `run.app` URL rejects them with `403` by the
+  `Origin` check. Use the custom domain for the demo.
 
 **One-time setup (owner).**
 
@@ -620,7 +624,8 @@ a quiet period takes a few seconds (cold start).
    `production` (branch `main`) with the variables `GCP_PROJECT_ID`, `GCP_REGION`,
    `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT` and the secrets `DATABASE_URL`,
    `DIRECT_DATABASE_URL`, `JSF_API_TOKEN`, `WEBHOOK_SECRET` (plus `BASIC_AUTH_USERNAME` and
-   `BASIC_AUTH_PASSWORD` on `develop`).
+   `BASIC_AUTH_PASSWORD` on `develop`). Optionally add `ADMIN_EMAIL` and `ADMIN_PASSWORD` so the
+   deploy's seed step also creates the admin; without them it seeds only the catalog.
 3. After the first production deploy, run `scripts/gcp-setup.sh production` again to map
    `shelfpix.moliveda.dev`, and add the DNS records it prints.
 

@@ -49,12 +49,14 @@ FROM base AS builder
 # NEXT_PUBLIC_* values are inlined into the client bundle at build time.
 ARG APP_ENV=local
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
-# `next build` runs instrumentation (env validation) in its workers, so DATABASE_URL must parse.
-# Placeholder only: the build never connects (the Prisma client is created lazily), and this
-# stage's ENV does not reach the `app` image; Cloud Run injects the real URL at run time.
+# `next build` runs instrumentation (env validation) in its workers, so DATABASE_URL must parse,
+# and outside `local` WEBHOOK_SECRET must be set (32+ characters). Placeholders only: the build
+# never connects (the Prisma client is created lazily) nor verifies a webhook, and this stage's
+# ENV does not reach the `app` image; Cloud Run injects the real values at run time.
 ENV APP_ENV=${APP_ENV} \
     NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
-    DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
+    DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \
+    WEBHOOK_SECRET=build-only-placeholder-never-used-at-run-time
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
