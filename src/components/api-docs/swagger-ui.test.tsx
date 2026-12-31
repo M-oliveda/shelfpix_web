@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { renderWithIntl, translator } from "@/test/intl";
 import { server, setupMswServer } from "@/test/msw";
 
-import { demoteMainLandmarks, SwaggerUi } from "./swagger-ui";
+import { demoteMainLandmarks, demoteTitleHeadings, SwaggerUi } from "./swagger-ui";
 
 const mocks = vi.hoisted(() => ({ SwaggerUIBundle: vi.fn() }));
 vi.mock("swagger-ui-dist/swagger-ui-es-bundle.js", () => ({ default: mocks.SwaggerUIBundle }));
@@ -94,5 +94,18 @@ describe("demoteMainLandmarks", () => {
 
         expect(root.querySelector("#a")).toHaveAttribute("role", "group");
         expect(root.querySelector("#b")).toHaveAttribute("role", "region");
+    });
+});
+
+describe("demoteTitleHeadings", () => {
+    it("moves h1 elements to heading level 2 and leaves explicit levels alone", () => {
+        const root = document.createElement("div");
+        root.innerHTML = '<h1 id="a">API</h1><h1 id="b" aria-level="3">Other</h1><h2 id="c"></h2>';
+
+        demoteTitleHeadings(root);
+
+        expect(root.querySelector("#a")).toHaveAttribute("aria-level", "2");
+        expect(root.querySelector("#b")).toHaveAttribute("aria-level", "3");
+        expect(root.querySelector("#c")).not.toHaveAttribute("aria-level");
     });
 });

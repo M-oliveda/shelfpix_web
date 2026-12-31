@@ -25,6 +25,16 @@ export function demoteMainLandmarks(root: HTMLElement): void {
 }
 
 /**
+ * Gives every `<h1>` inside `root` heading level 2, so the page keeps one level-1 heading: Swagger
+ * UI renders the API title as an `<h1>` under the page's own.
+ */
+export function demoteTitleHeadings(root: HTMLElement): void {
+    for (const element of root.querySelectorAll("h1:not([aria-level])")) {
+        element.setAttribute("aria-level", "2");
+    }
+}
+
+/**
  * Swagger UI for the API, served from our own origin (`swagger-ui-dist`, loaded only on this
  * page). The document is fetched here first so a failure shows our own error state; "Try it out"
  * requests go to the same origin and carry the session cookie.
@@ -34,13 +44,18 @@ export function SwaggerUi({ specUrl }: SwaggerUiProps): ReactNode {
     const containerRef = useRef<HTMLDivElement>(null);
     const [state, setState] = useState<ViewerState>({ status: "loading" });
 
-    // Swagger UI renders its own `<main>` elements; inside our page's `main#main` they would be
-    // extra main landmarks (axe `landmark-no-duplicate-main`), so they become plain groups.
+    // Swagger UI renders its own `<main>` elements and an `<h1>` title; inside our page they would
+    // be extra main landmarks (axe `landmark-no-duplicate-main`) and a second level-1 heading, so
+    // they become plain groups and a level-2 heading.
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
-        demoteMainLandmarks(container);
-        const observer = new MutationObserver(() => demoteMainLandmarks(container));
+        const demote = () => {
+            demoteMainLandmarks(container);
+            demoteTitleHeadings(container);
+        };
+        demote();
+        const observer = new MutationObserver(demote);
         observer.observe(container, { childList: true, subtree: true });
         return () => observer.disconnect();
     }, []);
