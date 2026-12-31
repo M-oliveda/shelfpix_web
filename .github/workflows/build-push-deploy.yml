@@ -188,6 +188,23 @@ jobs:
           npm ci --ignore-scripts
           DATABASE_URL="${DIRECT_DATABASE_URL:-$DATABASE_URL}" npx prisma migrate deploy
 
+      # The seed is idempotent (upserts by slug and email), so every deploy leaves the catalog in
+      # the state prisma/seed.mts describes. The admin is upserted only when ADMIN_EMAIL and
+      # ADMIN_PASSWORD are both set in the environment; otherwise the seed skips it. The seed reads
+      # the app's env validation, hence APP_ENV, NEXT_PUBLIC_SITE_URL and WEBHOOK_SECRET.
+      - name: Seed the catalog
+        if: ${{ steps.prisma.outputs.enabled == 'true' }}
+        env:
+          APP_ENV: ${{ inputs.environment }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.target.outputs.site_url }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          npx prisma generate
+          npm run db:seed
+
       # Cloud Run pulls Docker Hub images through mirror.gcr.io, which can answer "not found" for a
       # digest pushed seconds earlier and fail the deploy. Wait until the mirror serves every
       # digest about to be deployed (anonymous reads: the repositories are public).
