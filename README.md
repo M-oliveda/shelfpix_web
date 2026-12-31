@@ -77,8 +77,9 @@ payment gateway integration, code organization, security, and error handling.
   machine, and an audit event timeline.
 - Real-time payment status polling and an interactive simulation panel (approve, decline, expire,
   cancel).
-- Order history with status and date-range filters.
-- Admin area listing all transactions with filters and a refund action.
+- Order history (**My orders**) with status and date-range filters kept in the URL, and pagination.
+- Admin area (**Transactions**) listing every payment attempt with filters (status, date range,
+  customer email) and a confirmed refund action.
 - Bilingual UI (`en` default / `pt-BR`), responsive and accessible.
 - Versioned REST API (`/api/v1`) documented with OpenAPI 3.1 and Swagger UI.
 
@@ -325,7 +326,13 @@ _Cost: to be updated (no charges incurred so far)._
    single transaction**. A declined, failed, or expired payment offers **Try again** with a new Pix
    code; a paid order shows a **demo download** link per book (every link serves the same sample
    PDF, `public/demo/shelfpix-sample.pdf`, since real file delivery is out of scope).
-5. An administrator can refund approved payments.
+5. Customers follow their orders under **My orders** (`/orders`), filtered by status and date range
+   (the filters live in the URL, so a link or a reload keeps them).
+6. An administrator opens **Transactions** (`/admin/transactions`): every payment attempt across all
+   customers, filtered by payment status, date range, and part of the customer's email. **Refund**
+   on an approved payment asks for confirmation, calls `POST /api/v1/payments/{id}/refund`, and
+   moves the payment and its order to `REFUNDED`. Customers who open the screen see an "admins only"
+   notice, and the API answers them with `403`.
 
 ```mermaid
 sequenceDiagram
@@ -445,16 +452,30 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/payments/<payment id
 curl -i -b admin-cookies.txt -X POST http://localhost:3000/api/v1/payments/<payment id>/refund
 ```
 
+Admin area (Phase 6). Sign in with the seeded admin (`ADMIN_EMAIL`/`ADMIN_PASSWORD`) into its own
+cookie jar; customers get `403`.
+
+```bash
+curl -i -c admin-cookies.txt -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" -d '{"email":"<ADMIN_EMAIL>","password":"<ADMIN_PASSWORD>"}'
+
+# Every payment attempt (200): status, from/to (UTC calendar dates, both days included),
+# part of the customer's email (case-insensitive), page and pageSize (max. 100)
+curl -s -b admin-cookies.txt \
+  "http://localhost:3000/api/v1/admin/transactions?status=APPROVED&from=2026-12-01&to=2026-12-31&email=ana"
+```
+
 Errors use one format, `{ "error": { "code", "message", "details?", "correlationId" } }`: `400`
 (`VALIDATION_FAILED` with `details.fieldErrors`, `INVALID_JSON`, a missing or malformed
 `Idempotency-Key`), `401` (`UNAUTHENTICATED`, `INVALID_CREDENTIALS`), `403` (`ORIGIN_NOT_ALLOWED`,
-`FORBIDDEN` for another customer's order or payment), `404` (`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`,
-`PAYMENT_NOT_FOUND`, `SIMULATION_DISABLED`), `409` (`EMAIL_TAKEN`, `ORDER_ALREADY_PAID`,
-`ORDER_NOT_PAYABLE`, `PAYMENT_IN_PROGRESS`, `PAYMENT_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`,
-`PAYMENT_INVALID_TRANSITION` with `details.from`/`details.to`), `413`, `415`, `422` (`ORDER_EMPTY`,
-`ORDER_INVALID_QUANTITY`, `PRODUCT_UNAVAILABLE` with `details.productIds`), `429` (`RATE_LIMITED`
-with `Retry-After`), `502` (`GATEWAY_ERROR`), and `503` (`GATEWAY_UNAVAILABLE`,
-`GATEWAY_NOT_CONFIGURED`). Swagger UI with examples for every endpoint arrives in Phase 7.
+`FORBIDDEN` for another customer's order or payment, or a customer on an admin route), `404`
+(`PRODUCT_NOT_FOUND`, `ORDER_NOT_FOUND`, `PAYMENT_NOT_FOUND`, `SIMULATION_DISABLED`), `409`
+(`EMAIL_TAKEN`, `ORDER_ALREADY_PAID`, `ORDER_NOT_PAYABLE`, `PAYMENT_IN_PROGRESS`,
+`PAYMENT_NOT_READY`, `IDEMPOTENCY_KEY_REUSED`, `PAYMENT_INVALID_TRANSITION` with
+`details.from`/`details.to`), `413`, `415`, `422` (`ORDER_EMPTY`, `ORDER_INVALID_QUANTITY`,
+`PRODUCT_UNAVAILABLE` with `details.productIds`), `429` (`RATE_LIMITED` with `Retry-After`), `502`
+(`GATEWAY_ERROR`), and `503` (`GATEWAY_UNAVAILABLE`, `GATEWAY_NOT_CONFIGURED`). Swagger UI with
+examples for every endpoint arrives in Phase 7.
 
 ## Testing
 
@@ -480,7 +501,17 @@ refuses any database whose name does not end in `_test`.
 `PAYMENT_GATEWAY=fake`, so the payment flows (paid, declined then retried, expired, cancelled, and a
 change picked up by polling) never reach the real gateway. On Firefox the payment spec skips its axe
 scans, because Playwright's Firefox build crashes the page when axe scans the payment panel;
-Chromium and WebKit still scan every payment screen (`tests/e2e/browser-notes.ts`).
+Chromium and WebKit still scan every payment screen (`tests/e2e/browser-notes.ts`); the admin spec
+does the same for its screen. Scans leave out Base UI's hidden dialog focus guards, which WebKit
+exposes as unnamed buttons.
+
+The **admin e2e flows** sign in as the seeded admin, read from `E2E_ADMIN_EMAIL` and
+`E2E_ADMIN_PASSWORD`; without them those tests are skipped. Seed an admin with the same values
+first, for example
+`docker compose exec -e ADMIN_EMAIL=e2e-admin@example.test -e ADMIN_PASSWORD=e2e-admin-password web npm run db:seed`,
+then run
+`E2E_ADMIN_EMAIL=e2e-admin@example.test E2E_ADMIN_PASSWORD=e2e-admin-password npm run test:e2e`. CI
+uses these same throwaway values.
 
 ## Scripts
 
@@ -586,7 +617,12 @@ Known limitations so far:
 - **Origin UI's `PaginationLink` renders anchors with `role="button"`** (it wraps them in Base UI's
   `Button`). Shelfpix keeps the copy unchanged and paginates with `Link` + `buttonVariants` instead;
   the fix belongs upstream.
-- **Order pages show status, items, and total only** until Pix payment lands in Phase 5.
+- **Date filters use UTC days** (owner decision): `to=2026-12-31` covers up to 23:59:59.999 UTC,
+  while dates on screen are shown in São Paulo time, so an order placed late in the evening in
+  Brazil can fall on the next UTC day.
+- **A customer on the admin screen gets an "admins only" notice with HTTP 200**: the check runs
+  inside a streamed Suspense boundary, and Next.js' `forbidden()` is still experimental. The API
+  behind the screen answers `403`.
 - **Error red is darker than Origin UI's**: `--destructive` uses red-700 because the design system's
   `#EF4444` reaches only ~3.8:1 on white, below WCAG AA for error text (see `globals.css`).
 
