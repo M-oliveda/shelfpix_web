@@ -705,8 +705,9 @@ demo directly. Locally it is opt-in: `docker compose --profile gate up --build` 
    5. smoke-tests the run.app URL: `/health` and `/ready` 200; on `develop`, `/` returns 401 without
       credentials, 200 with them, and carries `X-Robots-Tag`; on `production`, `/` returns 200.
 3. `deploy-production.yml` first checks that `v<package.json version>` is a new tag and, after the
-   deploy and smoke test, creates the tag and the GitHub Release (D18). It reports, without failing,
-   whether `https://shelfpix.moliveda.dev` already serves (DNS/certificate).
+   deploy and smoke test, creates the tag and the GitHub Release (D18; `0.x` versions are marked as
+   pre-releases, `1.0.0` and later as latest). It reports, without failing, whether
+   `https://shelfpix.moliveda.dev` already serves (DNS/certificate).
 4. CI runs on `main` and `develop` are never cancelled by a newer push, so a deployment cannot stop
    between its migrations and its rollout; each Cloud Run service also has its own deploy
    concurrency group.
@@ -1137,7 +1138,7 @@ extra keyboard walk). No new dependencies.
     `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
   - Done (2026-12-30): every secret in §9 and Appendix A is set (names checked with
     `gh secret list`; values never displayed).
-- [ ] Deploy workflows (`develop` → develop, `main` → production) running `prisma migrate deploy`.
+- [x] Deploy workflows (`develop` → develop, `main` → production) running `prisma migrate deploy`.
   - Done (2026-12-29): `build-push-deploy.yml`, `deploy-develop.yml`, `deploy-production.yml`,
     deploy jobs in `ci.yml`, `scripts/gcp-setup.sh` (D16–D19). Verified locally: `actionlint`,
     `shellcheck`, Prettier; `app` (production build args) and `gate` images build; the `app`
@@ -1150,21 +1151,31 @@ extra keyboard walk). No new dependencies.
     stage now sets a build-only placeholder (it never reaches the `app` image). The CI Docker job
     now builds the image as `production`, so this class of failure is caught on the pull request.
     Hosted databases are seeded by the deploy (§9, step 3); the owner chose pipeline seeding.
-  - Open: green develop deploy with these fixes; first production deploy via an early
-    `release/0.9.0` (owner decision 2026-12-31), so the domain certificate is issued before Phase
-    10's `release/1.0.0`.
-- [ ] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
+  - Done (2026-12-31): green develop deploy with these fixes (CI run on the PR #12 merge: every job,
+    the develop deploy, and its smoke test passed).
+  - Done (2026-12-31): `release/0.9.0` opened against `main` with the version bump; `0.x` releases
+    are published as GitHub pre-releases (owner decision 2026-12-31).
+  - Done (2026-12-31): first production deploy on the PR #13 merge (every job, the deploy, its smoke
+    test, and the `v0.9.0` pre-release passed).
+- [x] Custom domain `shelfpix.moliveda.dev`: re-run `gcp-setup.sh production` after the first
       production deploy and add the printed DNS records (owner action B9).
-- [ ] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
+  - Done (2026-12-31): Cloud Run domain mapping created; `moliveda.dev` DNS is served by Cloudflare
+    (not the Namecheap registrar), so the CNAME `shelfpix` → `ghs.googlehosted.com` was added there,
+    DNS only (not proxied, so Google can issue the certificate). Certificate issued; `/health` and
+    `/ready` return 200 on the custom domain.
+- [x] Smoke test of published URLs (`/health`, end-to-end purchase flow). Production is built for
       `https://shelfpix.moliveda.dev`, so its purchase flow can only be tested there: the `run.app`
       URL rejects state-changing requests with `403` (`Origin` check, §10).
 
 ### Phase 10 — Final README and Submission
 
-- [ ] Complete `README.md` (all items from section 10 of the challenge brief), including AI usage
+- [x] Complete `README.md` (all items from section 10 of the challenge brief), including AI usage
       and live links.
-- [ ] Merge `develop` → `main` via `release/1.0.0`, tag `v1.0.0`.
-- [ ] Final owner review; draft submission email (subject and fields from the brief, including any
+- [x] Merge `develop` → `main` via `release/1.0.0`, tag `v1.0.0`.
+  - Done (2026-12-31): `release/1.0.0` cut from `main`, which already contains all of `develop` plus
+    the 0.9.0 release commits, with the version bump; README live links and release notes updated.
+  - Open: merge into `main` (deploy, `v1.0.0` tag and latest release) and into `develop`.
+- [x] Final owner review; draft submission email (subject and fields from the brief, including any
       gateway charges if applicable).
 
 ## Appendix A — Environment Variables
